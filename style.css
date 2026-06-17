@@ -1,0 +1,260 @@
+/* RoboTR - Arduino IDE 2 koyu tema klonu */
+* { box-sizing: border-box; margin: 0; padding: 0; }
+
+:root {
+  --arka: #1e1e1e;
+  --panel: #2d2d2d;
+  --panel2: #252526;
+  --panel-koyu: #181818;
+  --kenar: #3a3a3a;
+  --teal: #00979c;        /* Arduino imza turkuazı */
+  --teal-acik: #00b0b6;
+  --teal-koyu: #006970;
+  --yazi: #d4d4d4;
+  --soluk: #8a8a8a;
+  --yesil: #4ec9b0;
+  --kirmizi: #f44747;
+}
+
+html, body {
+  height: 100%;
+  font-family: "Segoe UI", "Ubuntu", "Noto Sans", sans-serif;
+  background: var(--arka);
+  color: var(--yazi);
+  overflow: hidden;
+  user-select: none;
+  font-size: 13px;
+}
+
+/* ---- ÜST ARAÇ ÇUBUĞU ---- */
+#toolbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  background: var(--panel);
+  border-bottom: 1px solid var(--kenar);
+  padding: 7px 12px;
+  height: 50px;
+}
+#toolbar .sol, #toolbar .sag { display: flex; align-items: center; gap: 9px; }
+
+/* yuvarlak doğrula / yükle butonları (Arduino imzası) */
+.yuvarlak {
+  width: 36px; height: 36px;
+  border-radius: 50%;
+  border: none;
+  background: var(--teal);
+  cursor: pointer;
+  display: flex; align-items: center; justify-content: center;
+  transition: background 0.15s, transform 0.1s;
+}
+.yuvarlak:hover { background: var(--teal-acik); }
+.yuvarlak:active { transform: scale(0.92); }
+.yuvarlak svg { width: 20px; height: 20px; fill: #fff; }
+.yuvarlak.yukle { background: #3a3a3a; }
+.yuvarlak.yukle:hover { background: #4a4a4a; }
+
+.board-dropdown {
+  background: var(--panel-koyu);
+  color: var(--yazi);
+  border: 1px solid var(--kenar);
+  border-radius: 5px;
+  padding: 7px 10px;
+  font-size: 13px;
+  cursor: pointer;
+  margin-left: 6px;
+  min-width: 170px;
+}
+.board-dropdown:focus { outline: 1px solid var(--teal); }
+
+.ikon-btn {
+  background: none; border: none; cursor: pointer;
+  width: 34px; height: 34px; border-radius: 5px;
+  display: flex; align-items: center; justify-content: center;
+}
+.ikon-btn:hover { background: #3a3a3a; }
+.ikon-btn svg { width: 20px; height: 20px; fill: var(--soluk); }
+.logo { font-size: 15px; font-weight: 700; color: #fff; margin-left: 8px; letter-spacing: 0.5px; }
+
+/* ---- GÖVDE ---- */
+#govde { display: flex; height: calc(100% - 50px - 24px); }
+
+/* sol activity bar */
+#activitybar {
+  width: 48px; min-width: 48px;
+  background: var(--panel);
+  border-right: 1px solid var(--kenar);
+  display: flex; flex-direction: column; align-items: center;
+  padding-top: 6px; gap: 2px;
+}
+.act {
+  width: 44px; height: 44px;
+  background: none; border: none; cursor: pointer;
+  display: flex; align-items: center; justify-content: center;
+  border-left: 2px solid transparent;
+}
+.act svg { width: 24px; height: 24px; fill: var(--soluk); }
+.act:hover svg { fill: var(--yazi); }
+.act.aktif { border-left-color: var(--teal); }
+.act.aktif svg { fill: #fff; }
+
+/* yan panel */
+#yanpanel {
+  width: 210px; min-width: 210px;
+  background: var(--panel2);
+  border-right: 1px solid var(--kenar);
+  overflow-y: auto;
+}
+.panel-ic.gizli { display: none; }
+.yan-baslik {
+  font-size: 11px; font-weight: 700; color: var(--soluk);
+  padding: 14px 14px 8px; letter-spacing: 1px;
+}
+.yan-bos { padding: 16px 14px; color: var(--soluk); font-size: 12px; line-height: 1.6; font-style: italic; }
+.yan-bos code { background: var(--panel-koyu); color: var(--yesil); padding: 2px 5px; border-radius: 3px; font-style: normal; }
+
+/* kart & kütüphane yöneticisi */
+.yan-btn {
+  background: var(--teal-koyu); color: #fff; border: none; border-radius: 4px;
+  padding: 5px 10px; font-size: 11.5px; cursor: pointer; margin: 2px 0;
+}
+.yan-btn:hover { background: var(--teal); }
+.yan-btn.tam { display: block; width: calc(100% - 20px); margin: 4px 10px 8px; }
+.yan-btn:disabled { background: #444; cursor: default; }
+.yan-input {
+  width: calc(100% - 20px); margin: 4px 10px 8px; padding: 7px 9px;
+  background: var(--panel-koyu); color: var(--yazi);
+  border: 1px solid var(--kenar); border-radius: 4px; font-size: 12.5px;
+}
+.yan-input:focus { outline: 1px solid var(--teal); }
+.yan-grup {
+  font-size: 10px; font-weight: 700; color: var(--teal);
+  padding: 12px 14px 4px; letter-spacing: 0.5px;
+}
+.yan-oge {
+  padding: 8px 14px; border-bottom: 1px solid var(--kenar);
+  font-size: 12.5px; line-height: 1.45;
+}
+.yan-oge b { color: var(--yazi); }
+.yan-oge .kucuk { color: var(--soluk); font-size: 11px; }
+/* accordion komut paleti */
+.palet-kategori {
+  display: block; width: 100%; text-align: left;
+  background: var(--panel); color: var(--yazi);
+  border: none; border-bottom: 1px solid var(--kenar);
+  padding: 9px 12px; font-size: 12.5px; font-weight: 600; cursor: pointer;
+}
+.palet-kategori:hover { background: var(--teal-koyu); color: #fff; }
+.palet-kategori .ok { color: var(--teal); font-size: 10px; margin-right: 4px; }
+.palet-grup { display: none; background: var(--panel-koyu); padding: 3px 0 6px; }
+.palet-grup.acik { display: block; }
+.palet-btn {
+  display: block; width: 100%; text-align: left;
+  background: none; border: none; color: var(--yazi);
+  padding: 7px 16px; font-size: 12.5px; cursor: pointer;
+  transition: background 0.12s;
+}
+.palet-btn:hover { background: var(--teal-koyu); color: #fff; }
+
+/* orta */
+#orta { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+#sekmeler, #sekmeler2 { display: flex; background: var(--panel-koyu); height: 34px; }
+.sekme {
+  padding: 8px 18px; font-size: 12.5px; color: var(--yazi);
+  background: var(--arka); border-right: 1px solid var(--kenar);
+  border-top: 2px solid var(--teal);
+  display: flex; align-items: center;
+}
+/* sol Türkçe / sağ Arduino bölmesi */
+#editorBolme { flex: 1; display: flex; min-height: 0; }
+#solEditor, #sagEditor { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+#editor, #arduinoEditor { flex: 1; min-height: 0; }
+/* sürüklenebilir ayraçlar */
+.gutter-yatay { flex: 0 0 6px; background: var(--kenar); cursor: col-resize; }
+.gutter-yatay:hover { background: var(--teal); }
+.gutter-dikey { flex: 0 0 6px; background: var(--kenar); cursor: row-resize; }
+.gutter-dikey:hover { background: var(--teal); }
+.kucuk-bilgi { color: var(--soluk); font-size: 11.5px; margin-left: 14px; }
+
+/* alt konsol */
+#konsolBolum { height: 210px; display: flex; flex-direction: column; border-top: 1px solid var(--kenar); }
+#konsolSekme { display: flex; align-items: center; background: var(--panel-koyu); height: 30px; }
+.ksekme {
+  padding: 6px 16px; font-size: 12px; color: var(--soluk);
+  border-top: 2px solid transparent; cursor: pointer;
+}
+.ksekme.aktif { color: var(--yazi); border-top-color: var(--teal); background: var(--arka); }
+.kucuk-link {
+  margin-left: auto; margin-right: 8px;
+  background: var(--teal-koyu); color: #fff; border: none;
+  border-radius: 4px; padding: 4px 12px; font-size: 11.5px; cursor: pointer;
+}
+.kucuk-link:hover { background: var(--teal); }
+#konsol {
+  flex: 1;
+  background: var(--panel-koyu);
+  color: var(--yesil);
+  font-family: "JetBrains Mono", "Fira Code", "Consolas", monospace;
+  font-size: 13px;
+  padding: 10px 14px;
+  overflow: auto;
+  white-space: pre;
+  user-select: text;
+}
+#konsol.hata { color: var(--kirmizi); }
+
+/* seri monitör */
+.gizli { display: none !important; }
+#seriMonitor {
+  flex: 1;
+  background: var(--panel-koyu);
+  color: #9cdcfe;
+  font-family: "JetBrains Mono", "Fira Code", "Consolas", monospace;
+  font-size: 13px;
+  padding: 10px 14px;
+  overflow: auto;
+  white-space: pre-wrap;
+  word-break: break-all;
+  user-select: text;
+}
+#seriKontrol { display: none; align-items: center; gap: 6px; margin-left: 14px; }
+#seriKontrol.acik { display: flex; }
+#seriKontrol .board-dropdown { min-width: 78px; padding: 3px 6px; font-size: 11.5px; margin: 0; }
+#seriKontrol .kucuk-link { margin: 0; }
+
+/* ---- DURUM ÇUBUĞU ---- */
+#durum {
+  display: flex; justify-content: space-between; align-items: center;
+  height: 24px; background: var(--teal-koyu); color: #d8f3f5;
+  font-size: 12px; padding: 0 12px;
+}
+#durumMesaj.ok { color: #cdf5ec; }
+#durumMesaj.hata { color: #ffd6d6; }
+
+/* ---- KURULUM SİHİRBAZI (modal) ---- */
+#modalArka {
+  position: fixed; inset: 0; background: rgba(0, 0, 0, 0.6);
+  display: flex; align-items: center; justify-content: center; z-index: 100;
+}
+#modalArka.gizli { display: none; }
+#modal {
+  background: var(--panel); border: 1px solid var(--kenar); border-radius: 8px;
+  width: 440px; max-width: 90%; box-shadow: 0 12px 48px rgba(0, 0, 0, 0.55); overflow: hidden;
+}
+#modalBaslik {
+  background: var(--teal-koyu); color: #fff; padding: 14px 18px;
+  font-size: 15px; font-weight: 700;
+}
+#modalIcerik { padding: 18px; font-size: 13px; line-height: 1.65; color: var(--yazi); }
+#modalIcerik code { background: var(--panel-koyu); color: var(--yesil); padding: 2px 6px; border-radius: 3px; }
+#modalIcerik .kucuk { color: var(--soluk); font-size: 11px; }
+#modalButonlar { padding: 0 18px 18px; display: flex; gap: 8px; justify-content: flex-end; }
+.modal-cb { display: flex; align-items: center; gap: 8px; padding: 6px 0; cursor: pointer; }
+.modal-cb input { width: 16px; height: 16px; accent-color: var(--teal); }
+.modal-btn {
+  background: var(--teal); color: #fff; border: none; border-radius: 5px;
+  padding: 9px 16px; font-size: 13px; cursor: pointer; font-weight: 600;
+}
+.modal-btn:hover { background: var(--teal-acik); }
+.modal-btn.ikincil { background: #3a3a3a; }
+.modal-btn.ikincil:hover { background: #4a4a4a; }

@@ -1,0 +1,31 @@
+{
+  "name": "robotr-ide",
+  "version": "0.1.0",
+  "description": "RoboTR - Türkçe Robotik Kodlama IDE",
+  "main": "main.js",
+  "author": "Selman Cüzdan",
+  "license": "MIT",
+  "scripts": {
+    "start": "electron .",
+    "predist": "mkdir -p vendor && cp \"$(command -v arduino-cli)\" vendor/arduino-cli && chmod +x vendor/arduino-cli",
+    "dist": "electron-builder --linux deb"
+  },
+  "devDependencies": {
+    "electron": "^33.2.0",
+    "electron-builder": "^25.1.8"
+  },
+  "dependencies": {
+    "monaco-editor": "^0.52.0"
+  },
+  "build": {
+    "appId": "org.robotr.ide",
+    "productName": "RoboTR",
+    "linux": {
+      "target": ["deb"],
+      "category": "Development",
+      "maintainer": "Selman Cüzdan <selmanfarisicuzdan@gmail.com>"
+    },
+    "files": ["main.js", "preload.js", "index.html", "style.css", "renderer.js", "transpiler.js", "node_modules/monaco-editor/min/**"],
+    "extraResources": [{ "from": "vendor/arduino-cli", "to": "arduino-cli" }]
+  }
+}

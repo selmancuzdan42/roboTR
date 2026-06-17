@@ -1,0 +1,21 @@
+# Bağımlılıklar (npm install ile gelir, ~655MB — yedeklenmez)
+node_modules/
+
+# Electron build çıktıları
+dist/
+out/
+
+# Build sırasında otomatik kopyalanan arduino-cli (predist)
+vendor/
+
+# Python prototip önbelleği
+__pycache__/
+*.pyc
+
+# Yerel editör/IDE ayarları
+.claude/
+.vscode/
+
+# Geçici / sistem
+*.log
+.DS_Store

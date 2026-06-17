@@ -1,0 +1,23 @@
+# RoboTR örnek program - robotik kodlama dersi
+# LED yakıp söndür, sonra robotu 1 saniye ileri sür
+
+led tanımla led1 = 13
+motor tanımla motorSag = 5, 6, 9
+motor tanımla motorSol = 7, 8, 10
+
+# 3 kere yanıp sön
+tekrarla 3
+    led1 yan
+    bekle 200
+    led1 sön
+    bekle 200
+bitir
+
+# ileri git
+motorSag ilerle 255
+motorSol ilerle 255
+bekle 1000
+
+# dur
+motorSag dur
+motorSol dur
