@@ -31,11 +31,12 @@ function arduinoCli(args) {
   });
 }
 
-// Garanti (zorunlu) ve isteğe bağlı çekirdekler
-const ZORUNLU_CORE = ["arduino:avr", "deneyap:esp32"];
-const OPSIYONEL_CORE = [
+// Kurulabilir tüm çekirdekler — kullanıcı açılışta seçer
+const TUM_CORE = [
+  ["Arduino (Uno / Nano / Mega)", "arduino:avr"],
+  ["Deneyap (Kart 1A / Mini)", "deneyap:esp32"],
   ["ESP32", "esp32:esp32"],
-  ["ESP8266", "esp8266:esp8266"],
+  ["ESP8266 (NodeMCU)", "esp8266:esp8266"],
 ];
 const BOARD_URLS = [
   "https://raw.githubusercontent.com/deneyapkart/deneyapkart-arduino-core/master/package_deneyapkart_index.json",
@@ -68,6 +69,7 @@ function pencereOlustur() {
     minWidth: 900,
     minHeight: 600,
     backgroundColor: "#1e1e1e",
+    icon: path.join(__dirname, "docs", "logo.png"),
     autoHideMenuBar: true,
     webPreferences: {
       preload: path.join(__dirname, "preload.js"),
@@ -120,12 +122,17 @@ ipcMain.handle("ac", async () => {
 // --- arduino-cli köprüleri ---
 ipcMain.handle("ar-version",     ()        => arduinoCli(["version"]));
 ipcMain.handle("ar-bagli",       ()        => arduinoCli(["board", "list", "--format", "json"]));
+ipcMain.handle("ar-board-listall", ()      => arduinoCli(["board", "listall", "--format", "json"]));
 ipcMain.handle("ar-core-list",   ()        => arduinoCli(["core", "list", "--format", "json"]));
 ipcMain.handle("ar-lib-list",    ()        => arduinoCli(["lib", "list", "--format", "json"]));
 ipcMain.handle("ar-lib-search",  (_e, q)   => arduinoCli(["lib", "search", q, "--format", "json"]));
 ipcMain.handle("ar-lib-install", (_e, isim) => arduinoCli(["lib", "install", isim]));
 ipcMain.handle("ar-core-update",  ()       => arduinoCli(["core", "update-index"]));
-ipcMain.handle("ar-core-install", (_e, id) => arduinoCli(["core", "install", id]));
+ipcMain.handle("ar-core-install", async (_e, id) => {
+  const win = BrowserWindow.getAllWindows()[0];
+  const yaz = (s) => { if (win && !win.isDestroyed()) win.webContents.send("kurulum-veri", s); };
+  return arduinoCliStream(["core", "install", id], yaz); // \r progress canlı akar
+});
 ipcMain.handle("ar-core-search",  (_e, q)  => arduinoCli(["core", "search", q, "--format", "json"]));
 
 // Türkçe koddan üretilen Arduino kodunu geçici sketch klasörüne yaz
@@ -272,7 +279,6 @@ ipcMain.handle("ar-durum", async () => {
   const idler = await kuruluCoreIdler();
   return {
     cliVar: true,
-    zorunluEksik: ZORUNLU_CORE.filter((id) => !idler.includes(id)),
-    opsiyonel: OPSIYONEL_CORE.map(([ad, id]) => ({ ad, id, kurulu: idler.includes(id) })),
+    kartlar: TUM_CORE.map(([ad, id]) => ({ ad, id, kurulu: idler.includes(id) })),
   };
 });

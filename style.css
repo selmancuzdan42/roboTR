@@ -258,3 +258,7 @@ html, body {
 .modal-btn:hover { background: var(--teal-acik); }
 .modal-btn.ikincil { background: #3a3a3a; }
 .modal-btn.ikincil:hover { background: #4a4a4a; }
+/* çekirdek indirme ilerleme çubuğu */
+#kurulumBar { width: 100%; height: 9px; background: var(--panel-koyu); border-radius: 5px; margin: 12px 0 5px; overflow: hidden; }
+#kurulumBarDolu { height: 100%; width: 0%; background: var(--teal); transition: width 0.25s ease; }
+#kurulumBilgi { color: var(--soluk); font-size: 12px; }

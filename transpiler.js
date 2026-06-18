@@ -34,10 +34,25 @@ function kosulCevir(kosul, nesneler) {
   return ifadeCevir(kosul.replace(/([^<>=!])=([^=])/g, "$1==$2"), nesneler);
 }
 
+// Türkçe karakter toleransı: kullanıcı ASCII yazarsa (sayi->sayı) komut yine tanınır.
+// Sadece komut anahtar kelimeleri normalize edilir (\b ile değişken adları korunur).
+function trNormalize(satir) {
+  return satir
+    .replace(/\bsayi\b/g, "sayı")
+    .replace(/\beger\b/g, "eğer")
+    .replace(/\bdegilse\b/g, "değilse")
+    .replace(/\bolcekle\b/g, "ölçekle")
+    .replace(/\btanimla\b/g, "tanımla")
+    .replace(/\bbaslat\b/g, "başlat")
+    .replace(/\bimlec\b/g, "imleç")
+    .replace(/\byazdir\b/g, "yazdır")
+    .replace(/\btekrarla\b/g, "tekrarla");
+}
+
 function cevir(kaynak) {
   const satirlar = [];
   kaynak.split(/\r?\n/).forEach((ham, idx) => {
-    const s = ham.split("#")[0].trim();
+    const s = trNormalize(ham.split("#")[0].trim());
     if (s) satirlar.push([idx + 1, s]);
   });
 
@@ -159,6 +174,9 @@ function cevir(kaynak) {
     // ---------- ATAMA (x = ifade) ----------
     if ((m = satir.match(/^(\w+)\s*=\s*(.+)$/))) {
       if (degiskenler.has(m[1])) { ekle(`${m[1]} = ${ifadeCevir(m[2], nesneler)};`); continue; }
+      if (nesneler[m[1]])
+        throw new CeviriHatasi(`Satır ${no}: '${m[1]}' bir bileşendir, ona değer atanamaz. ` +
+          `Değer saklamak için "sayı <ad>" ile değişken tanımla.`);
       throw new CeviriHatasi(`Satır ${no}: '${m[1]}' tanımlı değil. Önce "sayı ${m[1]}" ile tanımla.`);
     }
 
@@ -180,7 +198,8 @@ function cevir(kaynak) {
           `(örn: "led tanımla ${ad} = 13" veya "sayı ${ad} = 0").`);
       throw new CeviriHatasi(`Satır ${no}: bilinmeyen komut: '${satir}'`);
     }
-    const e = parts[1] || "";
+    // eylem konumunda Türkçe karakter toleransı (değişken adlarını bozmaz)
+    const e = (parts[1] || "").replace(/^son$/, "sön").replace(/^ot$/, "öt").replace(/^don$/, "dön");
 
     if (nes.tip === "led") {
       if (e === "yan") ekle(`digitalWrite(${ad}, HIGH);`);

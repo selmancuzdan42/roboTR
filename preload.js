@@ -23,6 +23,7 @@ contextBridge.exposeInMainWorld("robotr", {
 contextBridge.exposeInMainWorld("arduino", {
   version: () => ipcRenderer.invoke("ar-version"),
   bagliKartlar: () => ipcRenderer.invoke("ar-bagli"),
+  boardListall: () => ipcRenderer.invoke("ar-board-listall"),
   coreList: () => ipcRenderer.invoke("ar-core-list"),
   libList: () => ipcRenderer.invoke("ar-lib-list"),
   libAra: (q) => ipcRenderer.invoke("ar-lib-search", q),
@@ -46,4 +47,9 @@ contextBridge.exposeInMainWorld("seri", {
 // canlı yükleme çıktısı köprüsü
 contextBridge.exposeInMainWorld("yukleme", {
   onVeri: (cb) => ipcRenderer.on("upload-veri", (_e, s) => cb(s)),
+});
+
+// canlı çekirdek kurulum ilerlemesi köprüsü
+contextBridge.exposeInMainWorld("kurulum", {
+  onVeri: (cb) => ipcRenderer.on("kurulum-veri", (_e, s) => cb(s)),
 });

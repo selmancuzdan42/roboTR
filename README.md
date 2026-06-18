@@ -1,4 +1,4 @@
-# RoboTR
+![RoboTR](docs/banner.png)
 
 > Türkçe robotik kodlama dili ve masaüstü IDE'si
 

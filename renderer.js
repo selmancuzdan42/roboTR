@@ -92,17 +92,6 @@ değilse
 bitir
 `;
 
-// Dropdown adı -> arduino-cli FQBN
-const FQBN = {
-  "Arduino Uno": "arduino:avr:uno",
-  "Arduino Nano": "arduino:avr:nano",
-  "Arduino Mega 2560": "arduino:avr:mega",
-  "Deneyap Kart 1A": "deneyap:esp32:deneyapkart1A",
-  "Deneyap Kart 1A v2": "deneyap:esp32:deneyapkart1Av2",
-  "Deneyap Mini": "deneyap:esp32:deneyapmini",
-  "ESP32 Dev Module": "esp32:esp32:esp32",
-  "ESP8266 NodeMCU": "esp8266:esp8266:nodemcuv2",
-};
 // Kart Yöneticisi'nde kurulabilir çekirdekler
 const KURULABILIR = [
   ["Arduino AVR (Uno/Nano/Mega)", "arduino:avr"],
@@ -110,10 +99,56 @@ const KURULABILIR = [
   ["ESP32", "esp32:esp32"],
   ["ESP8266", "esp8266:esp8266"],
 ];
+// çekirdek id -> kategori adı (board selector optgroup başlıkları)
+const CORE_AD = {
+  "arduino:avr": "Arduino AVR",
+  "deneyap:esp32": "Deneyap",
+  "esp32:esp32": "ESP32",
+  "esp8266:esp8266": "ESP8266",
+};
 
+// Board dropdown'da option value = FQBN (sabit fallback + board listall ile dinamik)
 function aktifFqbn() {
-  const v = document.getElementById("kartSec").value;
-  return FQBN[v] || v;
+  return document.getElementById("kartSec").value;
+}
+
+// Dropdown'u kurulu çekirdeklerdeki TÜM kartlarla doldur (Arduino IDE gibi kategorize)
+async function boardSelectorDoldur() {
+  const sel = document.getElementById("kartSec");
+  const onceki = sel.value;
+  const r = await window.arduino.boardListall();
+  if (!r.ok) return; // arduino-cli yok -> sabit liste kalsın
+  let boards;
+  try { boards = JSON.parse(r.stdout || "{}").boards || []; } catch { return; }
+  if (!boards.length) return;
+  // Aynı isimli kartları tekille — Deneyap kartları hem deneyap:esp32 hem esp32:esp32
+  // core'unda var; Deneyap'ın resmi core'unu tercih et.
+  const adMap = {};
+  boards.forEach((b) => {
+    if (!b.fqbn) return;
+    const m = adMap[b.name];
+    if (!m || (b.fqbn.startsWith("deneyap:") && !m.fqbn.startsWith("deneyap:"))) adMap[b.name] = b;
+  });
+  boards = Object.values(adMap);
+  const gruplar = {};
+  boards.forEach((b) => {
+    if (!b.fqbn) return;
+    const core = b.fqbn.split(":").slice(0, 2).join(":");
+    (gruplar[core] = gruplar[core] || []).push(b);
+  });
+  sel.innerHTML = "";
+  Object.keys(gruplar).sort().forEach((core) => {
+    const og = document.createElement("optgroup");
+    og.label = CORE_AD[core] || core;
+    gruplar[core].sort((a, b) => a.name.localeCompare(b.name)).forEach((b) => {
+      const o = document.createElement("option");
+      o.value = b.fqbn;
+      o.textContent = b.name;
+      og.appendChild(o);
+    });
+    sel.appendChild(og);
+  });
+  if ([...sel.querySelectorAll("option")].some((o) => o.value === onceki)) sel.value = onceki;
 }
 
 // Otomatik tamamlama önerileri: [tetik, snippet, açıklama]  ($1,$2.. = Tab ile gezilen alanlar)
@@ -314,6 +349,7 @@ require(["vs/editor/editor.main"], function () {
   durum("Hazır. Kod yaz, ✓ Doğrula'ya bas.");
   console.log("ROBOTR_OK: hazir, satir=" + editor.getModel().getLineCount() +
     ", robotr=" + (typeof window.robotr) + ", kok=" + (window.robotr && window.robotr.kokDizin));
+  boardSelectorDoldur();
   kurulumSihirbazi();
 });
 
@@ -435,6 +471,9 @@ function baglantilariKur() {
 
   // canlı yükleme çıktısı (alt konsol anlık anlık dolar)
   window.yukleme.onVeri((s) => konsolEkle(s));
+
+  // çekirdek indirme ilerlemesi (modal progress bar + yüzde + hız)
+  window.kurulum.onVeri(kurulumIlerleme);
 
   splitterKur();
 
@@ -599,48 +638,96 @@ async function kurulumSihirbazi() {
     return;
   }
 
-  // 1) ZORUNLU: Arduino + Deneyap garanti kurulu olsun
-  if (d.zorunluEksik.length) {
-    modalGoster("Gerekli Çekirdekler Kuruluyor",
-      "Arduino ve Deneyap çekirdekleri kuruluyor.<br>Büyük indirme — birkaç dakika sürebilir.<br>" +
-      "<span class='kucuk'>(GitHub erişimi gerekir; takılırsa Zapret'i aç.)</span>");
+  const kartlar = d.kartlar || [];
+
+  // 1) DENEYAP otomatik kurulur (eksikse, sormadan — ana hedef kart)
+  const deneyap = kartlar.find((k) => k.id === "deneyap:esp32");
+  if (deneyap && !deneyap.kurulu) {
+    modalGoster("Deneyap çekirdeği kuruluyor",
+      "Deneyap kartları için gerekli çekirdek indiriliyor — büyük dosya, biraz sürebilir." +
+      "<div id='kurulumBar'><div id='kurulumBarDolu'></div></div><div id='kurulumBilgi'>başlıyor…</div>" +
+      "<span class='kucuk'>GitHub'dan iniyor; takılırsa Zapret'i aç.</span>");
+    kurulumHizReset();
     await window.arduino.coreGuncelle();
-    for (const id of d.zorunluEksik) {
-      modalIcerikYaz("Kuruluyor: <b>" + esc(id) + "</b> …<br><span class='kucuk'>lütfen bekle</span>");
-      const r = await window.arduino.coreKur(id);
-      if (!r.ok) {
-        modalIcerikYaz("<b>" + esc(id) + "</b> kurulamadı:<br><span class='kucuk'>" + esc(r.hata || "") +
-          "</span><br><br>Zapret açıkken tekrar deneyebilirsin.");
-        modalButonlar([["Kapat", "ikincil", modalKapat]]);
-        return;
-      }
+    const r = await window.arduino.coreKur("deneyap:esp32");
+    if (!r.ok) {
+      modalIcerikYaz("Deneyap kurulamadı:<br><span class='kucuk'>" + esc(r.hata || "") +
+        "</span><br><br>Zapret açıkken yeniden başlatınca tekrar denenir.");
+      modalButonlar([["Kapat", "ikincil", modalKapat]]);
+      return;
     }
+    boardSelectorDoldur(); // Deneyap kartları dropdown'a düşsün
   }
 
-  // 2) OPSİYONEL: ESP32 / ESP8266 sor
-  const eksik = (d.opsiyonel || []).filter((o) => !o.kurulu);
-  if (!eksik.length) { modalKapat(); durum("Çekirdekler hazır ✓", "ok"); return; }
+  // 2) DİĞER kartları (Deneyap hariç) kullanıcıya sor
+  const digerleri = kartlar.filter((k) => k.id !== "deneyap:esp32");
+  if (digerleri.every((k) => k.kurulu)) { modalKapat(); durum("Çekirdekler hazır ✓", "ok"); return; }
 
-  const cbHtml = eksik.map((o) =>
-    `<label class='modal-cb'><input type='checkbox' value='${esc(o.id)}'> ${esc(o.ad)} ` +
-    `<span class='kucuk'>(${esc(o.id)})</span></label>`).join("");
-  modalGoster("İsteğe Bağlı Çekirdekler",
-    "Arduino ve Deneyap kuruldu ✓<br><br>Şunları da kurmak ister misin?<br>" + cbHtml +
-    "<br><span class='kucuk'>Sonra Kart Yöneticisi'nden de kurabilirsin.</span>");
+  const cbHtml = digerleri.map((k) =>
+    `<label class='modal-cb'><input type='checkbox' value='${esc(k.id)}' ${k.kurulu ? "checked disabled" : ""}> ` +
+    `${esc(k.ad)}${k.kurulu ? " <span class='kucuk'>(kurulu ✓)</span>" : ""}</label>`).join("");
+
+  modalGoster("Başka hangi kartları kullanacaksın?",
+    "Deneyap hazır ✓<br>Kullanacağın diğer kartları işaretle:<br>" + cbHtml +
+    "<br><span class='kucuk'>Sonradan Kart Yöneticisi'nden de ekleyebilirsin.</span>");
+
   modalButonlar([
     ["Seçilenleri Kur", "", async () => {
-      const secili = [...document.querySelectorAll("#modalIcerik input:checked")].map((i) => i.value);
+      const secili = [...document.querySelectorAll("#modalIcerik input:checked:not(:disabled)")].map((i) => i.value);
       if (!secili.length) { modalKapat(); return; }
       await window.arduino.coreGuncelle();
       for (const id of secili) {
-        modalIcerikYaz("Kuruluyor: <b>" + esc(id) + "</b> …<br><span class='kucuk'>büyük indirme</span>");
-        await window.arduino.coreKur(id);
+        modalIcerikYaz("İndiriliyor: <b>" + esc(id) + "</b>" +
+          "<div id='kurulumBar'><div id='kurulumBarDolu'></div></div>" +
+          "<div id='kurulumBilgi'>başlıyor…</div>");
+        kurulumHizReset();
+        const r = await window.arduino.coreKur(id);
+        if (!r.ok) {
+          modalIcerikYaz("<b>" + esc(id) + "</b> kurulamadı:<br><span class='kucuk'>" + esc(r.hata || "") +
+            "</span><br><br>Zapret açıkken tekrar deneyebilirsin.");
+          modalButonlar([["Kapat", "ikincil", modalKapat]]);
+          return;
+        }
       }
       modalKapat();
       durum("Seçilen çekirdekler kuruldu ✓", "ok");
+      boardSelectorDoldur(); // yeni kartlar dropdown'a
     }],
     ["Şimdi Değil", "ikincil", modalKapat],
   ]);
+}
+
+// --- çekirdek indirme ilerlemesi ---
+// arduino-cli "<paket> 5.2 MiB / 50 MiB  10%" satırlarını (\r) parse eder
+let _kByte = 0, _kZaman = 0;
+function kurulumHizReset() { _kByte = 0; _kZaman = 0; }
+function kurulumIlerleme(s) {
+  const son = s.split(/[\r\n]/).filter(Boolean).pop() || "";
+  const m = son.match(/([\d.]+\s*[KMGT]?i?B)\s*\/\s*([\d.]+\s*[KMGT]?i?B)\s+([\d.]+)\s*%/);
+  if (!m) return;
+  const indirilen = m[1].trim(), toplam = m[2].trim(), yuzde = parseFloat(m[3]);
+  const bar = document.getElementById("kurulumBarDolu");
+  const bilgi = document.getElementById("kurulumBilgi");
+  if (bar) bar.style.width = yuzde + "%";
+  const simdi = Date.now(), byte = byteCevir(indirilen);
+  let hiz = "";
+  if (_kZaman && simdi > _kZaman && byte >= _kByte) {
+    const bps = (byte - _kByte) / ((simdi - _kZaman) / 1000);
+    if (bps > 0) hiz = "  •  " + hizFormat(bps);
+  }
+  _kByte = byte; _kZaman = simdi;
+  if (bilgi) bilgi.textContent = `${indirilen} / ${toplam}  •  %${yuzde.toFixed(0)}${hiz}`;
+}
+function byteCevir(str) {
+  const m = str.match(/([\d.]+)\s*([KMGT]?)i?B/);
+  if (!m) return 0;
+  const c = { "": 1, K: 1024, M: 1048576, G: 1073741824 }[m[2]] || 1;
+  return parseFloat(m[1]) * c;
+}
+function hizFormat(bps) {
+  if (bps > 1048576) return (bps / 1048576).toFixed(1) + " MB/s";
+  if (bps > 1024) return (bps / 1024).toFixed(0) + " KB/s";
+  return Math.round(bps) + " B/s";
 }
 
 // --- sürüklenebilir panel ayraçları ---
