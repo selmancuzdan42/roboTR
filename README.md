@@ -18,12 +18,11 @@ RoboTR, Türkçe yazılan kodu otomatik olarak **Arduino C++'a çevirir, derler 
 - Akıllı yardımlar: gerekli `#include` otomatik eklenir, koşulda tek `=` otomatik `==` olur, girişler otomatik okunur, ESP8266 pin isimleri (`D1`, `D2`, `A0`) desteklenir
 
 **IDE**
-- Çift panel: solda Türkçe kod (Monaco editör), sağda otomatik üretilen — ve düzenlenebilir — Arduino kodu
-- Otomatik tamamlama (Tab), söz dizimi renklendirme, anlaşılır **Türkçe hata mesajları**
-- Sürüklenebilir paneller, komut paleti (kategorili)
-- **Kart Yöneticisi** ve **Kütüphane Yöneticisi** (arduino-cli üzerinden)
-- Derle + karta yükle (canlı çıktı), otomatik kart algılama
-- **Canlı seri monitör** (sekmeye basınca otomatik başlar)
+- Çift panel: solda Türkçe kod (Monaco editör), sağda otomatik üretilen Arduino kodu
+- Otomatik tamamlama, söz dizimi renklendirme, **Türkçe hata mesajları**
+- **Çalışmalarım:** projelerin tek klasörde, tıkla-aç
+- **Kart** ve **Kütüphane Yöneticisi**, **port seçici**, komut paleti
+- Derle + karta yükle (canlı çıktı), **canlı seri monitör**
 
 ## 🔌 Desteklenen Kartlar
 
@@ -128,7 +127,7 @@ void loop() {
 sudo apt install ./robotr-ide_*.deb
 ```
 
-**arduino-cli pakete gömülüdür** — ayrıca kurmana gerek yok, internet bile gerekmez. Kurulum sonrası uygulamayı menüden **RoboTR** ile aç. İlk açılışta gerekli çekirdekleri (Arduino AVR, Deneyap) kurmayı önerir; ESP32/ESP8266 isteğe bağlıdır.
+**arduino-cli pakete gömülüdür.** Kurduktan sonra menüden **RoboTR** ile aç. Deneyap çekirdeği ilk açılışta otomatik iner; gerekli izinler tek seferde kendiliğinden ayarlanır.
 
 ### Kaynaktan (geliştirici)
 

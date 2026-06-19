@@ -137,6 +137,23 @@ html, body {
 }
 .yan-oge b { color: var(--yazi); }
 .yan-oge .kucuk { color: var(--soluk); font-size: 11px; }
+/* Eskizlerim: tüm satır tıklanabilir */
+.eskiz-oge { cursor: pointer; }
+.eskiz-oge:hover { background: var(--teal); }
+/* Kütüphane "Kaldır" butonu: addan ayrı, alt satırda boşluklu */
+.libkaldir { display: block; width: max-content; margin-top: 8px; }
+/* İşlem sürerken kilitli Doğrula/Yükle butonu */
+.yuvarlak:disabled { opacity: .45; cursor: not-allowed; }
+/* Belirsiz (indeterminate) ilerleme çubuğu — kurulum/izin beklenirken */
+#kurulumBar { overflow: hidden; }
+#kurulumBarDolu.belirsiz { width: 40%; animation: belirsizKay 1.1s ease-in-out infinite; }
+@keyframes belirsizKay { 0% { margin-left: -42%; } 100% { margin-left: 100%; } }
+/* Ek kart URL'leri (katlanır) */
+#urlBolum { margin: 8px 10px; border-top: 1px solid var(--kenar); padding-top: 8px; }
+#urlBolum summary { cursor: pointer; color: var(--soluk); font-size: 12px; padding: 4px 0; }
+#urlBolum summary:hover { color: var(--yazi); }
+.url-ic .kucuk { color: var(--soluk); font-size: 11px; margin: 4px 0 6px; line-height: 1.4; }
+.url-alan { width: 100%; min-height: 64px; resize: vertical; font-family: monospace; font-size: 11px; }
 /* accordion komut paleti */
 .palet-kategori {
   display: block; width: 100%; text-align: left;

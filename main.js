@@ -1,5 +1,5 @@
 // main.js - Electron ana süreç
-const { app, BrowserWindow, ipcMain, dialog } = require("electron");
+const { app, BrowserWindow, ipcMain, dialog, shell } = require("electron");
 const fs = require("fs");
 const path = require("path");
 const { execFile, spawn } = require("child_process");
@@ -44,12 +44,30 @@ const BOARD_URLS = [
   "https://arduino.esp8266.com/stable/package_esp8266com_index.json",
 ];
 
+// Kullanıcının eklediği ek board URL'lerini config'ten oku (sabit BOARD_URLS hariç)
+async function ekUrlleriOku() {
+  const r = await arduinoCli(["config", "get", "board_manager.additional_urls", "--format", "json"]);
+  let hepsi = [];
+  try { const j = JSON.parse(r.stdout || "[]"); if (Array.isArray(j)) hepsi = j; } catch {}
+  return hepsi.filter((u) => u && !BOARD_URLS.includes(u));
+}
+
+// config'e URL'leri yaz: sabit BOARD_URLS her zaman dahil + kullanıcınınkiler
+async function urlleriYaz(ekUrller) {
+  const hepsi = [...new Set([...BOARD_URLS, ...ekUrller.filter(Boolean)])];
+  return arduinoCli(["config", "set", "board_manager.additional_urls", ...hepsi]);
+}
+
 // arduino-cli config'e board manager URL'lerini ekle (idempotent)
 async function cliSetup() {
   const v = await arduinoCli(["version"]);
   if (!v.ok) return;
   await arduinoCli(["config", "init"]); // zaten varsa hata verir, önemsiz
-  await arduinoCli(["config", "set", "board_manager.additional_urls", ...BOARD_URLS]);
+  // mevcut kullanıcı URL'lerini koru, sabitleri garanti et
+  const ek = await ekUrlleriOku();
+  await urlleriYaz(ek);
+  // index'i arka planda güncelle (await yok) — "esp" gibi aramalar için index hazır olsun
+  arduinoCli(["core", "update-index"]);
 }
 
 async function kuruluCoreIdler() {
@@ -96,6 +114,39 @@ app.on("activate", () => {
   if (BrowserWindow.getAllWindows().length === 0) pencereOlustur();
 });
 
+// --- Eskizlerim (sketchbook): ~/RoboTR altındaki .tr dosyaları ---
+const SKETCHBOOK = path.join(os.homedir(), "RoboTR");
+function sketchbookHazirla() { try { fs.mkdirSync(SKETCHBOOK, { recursive: true }); } catch {} }
+
+ipcMain.handle("sketchbook-yol", () => SKETCHBOOK);
+ipcMain.handle("sketchbook-liste", () => {
+  sketchbookHazirla();
+  try {
+    return fs.readdirSync(SKETCHBOOK)
+      .filter((f) => f.toLowerCase().endsWith(".tr"))
+      .map((f) => {
+        const tam = path.join(SKETCHBOOK, f);
+        let tarih = 0; try { tarih = fs.statSync(tam).mtimeMs; } catch {}
+        return { ad: f, yol: tam, tarih };
+      })
+      .sort((a, b) => b.tarih - a.tarih);
+  } catch { return []; }
+});
+ipcMain.handle("sketchbook-oku", (_e, yol) => {
+  try { return { ok: true, icerik: fs.readFileSync(yol, "utf-8") }; }
+  catch (e) { return { ok: false, hata: e.message }; }
+});
+ipcMain.handle("sketchbook-yeni", (_e, sablon) => {
+  sketchbookHazirla();
+  // çakışmayan bir ad bul: eskiz, eskiz_1, eskiz_2 ...
+  let i = 0, yol;
+  do { yol = path.join(SKETCHBOOK, "eskiz" + (i ? "_" + i : "") + ".tr"); i++; }
+  while (fs.existsSync(yol));
+  try { fs.writeFileSync(yol, sablon || "# Yeni eskiz\n", "utf-8"); return { ok: true, yol, ad: path.basename(yol) }; }
+  catch (e) { return { ok: false, hata: e.message }; }
+});
+ipcMain.handle("sketchbook-klasor-ac", () => { sketchbookHazirla(); return shell.openPath(SKETCHBOOK); });
+
 // --- dosya kaydet ---
 ipcMain.handle("kaydet", async (_e, { icerik, varsayilanAd, uzanti, baslik }) => {
   const { canceled, filePath } = await dialog.showSaveDialog({
@@ -127,6 +178,7 @@ ipcMain.handle("ar-core-list",   ()        => arduinoCli(["core", "list", "--for
 ipcMain.handle("ar-lib-list",    ()        => arduinoCli(["lib", "list", "--format", "json"]));
 ipcMain.handle("ar-lib-search",  (_e, q)   => arduinoCli(["lib", "search", q, "--format", "json"]));
 ipcMain.handle("ar-lib-install", (_e, isim) => arduinoCli(["lib", "install", isim]));
+ipcMain.handle("ar-lib-uninstall", (_e, isim) => arduinoCli(["lib", "uninstall", isim]));
 ipcMain.handle("ar-core-update",  ()       => arduinoCli(["core", "update-index"]));
 ipcMain.handle("ar-core-install", async (_e, id) => {
   const win = BrowserWindow.getAllWindows()[0];
@@ -134,6 +186,12 @@ ipcMain.handle("ar-core-install", async (_e, id) => {
   return arduinoCliStream(["core", "install", id], yaz); // \r progress canlı akar
 });
 ipcMain.handle("ar-core-search",  (_e, q)  => arduinoCli(["core", "search", q, "--format", "json"]));
+ipcMain.handle("ar-urls-get",     ()       => ekUrlleriOku());
+ipcMain.handle("ar-urls-set", async (_e, ekUrller) => {
+  const w = await urlleriYaz(ekUrller || []);
+  if (!w.ok) return w;
+  return arduinoCli(["core", "update-index"]); // yeni URL'lerin index'ini çek
+});
 
 // Türkçe koddan üretilen Arduino kodunu geçici sketch klasörüne yaz
 function geciciSketch(kod) {
@@ -270,6 +328,51 @@ ipcMain.handle("monitor-baslat", (_e, { port, baud }) => {
   return { ok: true };
 });
 ipcMain.handle("monitor-durdur", () => { monitorDurdur(); return { ok: true }; });
+
+// --- sistem hazırlığı (Linux): seri port izni + Deneyap esptool'un pyserial bağımlılığı ---
+// Pardus/Debian gibi temiz makinelerde kullanıcı dialout grubunda olmaz ve pyserial kurulu
+// gelmez; bu ikisi olmadan Deneyap'a yükleme yapılamaz. pkexec ile bir kez kalıcı çözülür.
+const UDEV_KURAL = "/etc/udev/rules.d/99-robotr-serial.rules";
+
+function pyserialVarMi() {
+  return new Promise((res) => execFile("python3", ["-c", "import serial"], (e) => res(!e)));
+}
+function kullaniciGruplari() {
+  return new Promise((res) => execFile("id", ["-nG"], (e, out) => res(e ? [] : out.trim().split(/\s+/))));
+}
+
+ipcMain.handle("sistem-durum", async () => {
+  if (process.platform !== "linux") return { gerekli: false };
+  const pyserial = await pyserialVarMi();
+  const gruplar = await kullaniciGruplari();
+  const portErisim = gruplar.includes("dialout") || fs.existsSync(UDEV_KURAL);
+  return { gerekli: !pyserial || !portErisim, pyserial, portErisim };
+});
+
+ipcMain.handle("sistem-hazirla", async () => {
+  if (process.platform !== "linux") return { ok: true };
+  const kullanici = os.userInfo().username;
+  // udev kuralı portu anında 0666 yapar (relogin gerekmez); dialout + pyserial kalıcı yedek.
+  const script = [
+    `cat > ${UDEV_KURAL} <<'EOF'`,
+    'KERNEL=="ttyUSB*", MODE="0666"',
+    'KERNEL=="ttyACM*", MODE="0666"',
+    "EOF",
+    "udevadm control --reload-rules || true",
+    "udevadm trigger || true",
+    `usermod -aG dialout ${kullanici} || true`,
+    "if command -v apt-get >/dev/null 2>&1; then apt-get install -y python3-serial || true; fi",
+    'python3 -c "import serial" 2>/dev/null || pip3 install --break-system-packages pyserial 2>/dev/null || pip3 install pyserial 2>/dev/null || true',
+  ].join("\n");
+  return new Promise((resolve) => {
+    execFile("pkexec", ["bash", "-c", script], { maxBuffer: 8 * 1024 * 1024 }, (err, _out, stderr) => {
+      if (err && err.code === "ENOENT") return resolve({ ok: false, hata: "pkexec bulunamadı (polkit gerekli)" });
+      if (err && (err.code === 126 || err.code === 127)) return resolve({ ok: false, iptal: true, hata: "İzin verilmedi" });
+      if (err) return resolve({ ok: false, hata: stderr || err.message });
+      resolve({ ok: true });
+    });
+  });
+});
 
 // ilk açılış durumu: cli var mı, zorunlu eksikler, opsiyonel durumu
 ipcMain.handle("ar-durum", async () => {

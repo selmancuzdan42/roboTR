@@ -17,6 +17,12 @@ contextBridge.exposeInMainWorld("robotr", {
   ac: () => ipcRenderer.invoke("ac"),
   kaydet: (opt) => ipcRenderer.invoke("kaydet", opt),
   kokDizin: __dirname, // Monaco worker'ının mutlak yolu için
+  // Eskizlerim (sketchbook)
+  sketchbookYol: () => ipcRenderer.invoke("sketchbook-yol"),
+  sketchbookListe: () => ipcRenderer.invoke("sketchbook-liste"),
+  sketchbookOku: (yol) => ipcRenderer.invoke("sketchbook-oku", yol),
+  sketchbookYeni: (sablon) => ipcRenderer.invoke("sketchbook-yeni", sablon),
+  sketchbookKlasorAc: () => ipcRenderer.invoke("sketchbook-klasor-ac"),
 });
 
 // arduino-cli köprüsü (kart + kütüphane yöneticisi)
@@ -28,10 +34,15 @@ contextBridge.exposeInMainWorld("arduino", {
   libList: () => ipcRenderer.invoke("ar-lib-list"),
   libAra: (q) => ipcRenderer.invoke("ar-lib-search", q),
   libKur: (isim) => ipcRenderer.invoke("ar-lib-install", isim),
+  libKaldir: (isim) => ipcRenderer.invoke("ar-lib-uninstall", isim),
   durum: () => ipcRenderer.invoke("ar-durum"),
+  sistemDurum: () => ipcRenderer.invoke("sistem-durum"),
+  sistemHazirla: () => ipcRenderer.invoke("sistem-hazirla"),
   coreGuncelle: () => ipcRenderer.invoke("ar-core-update"),
   coreKur: (id) => ipcRenderer.invoke("ar-core-install", id),
   coreAra: (q) => ipcRenderer.invoke("ar-core-search", q),
+  urlGet: () => ipcRenderer.invoke("ar-urls-get"),
+  urlSet: (urls) => ipcRenderer.invoke("ar-urls-set", urls),
   derle: (opt) => ipcRenderer.invoke("ar-compile", opt),
   yukle: (opt) => ipcRenderer.invoke("ar-upload", opt),
 });

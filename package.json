@@ -1,6 +1,6 @@
 {
   "name": "robotr-ide",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "RoboTR - Türkçe Robotik Kodlama IDE",
   "main": "main.js",
   "author": "Selman Cüzdan",
@@ -20,7 +20,7 @@
   "build": {
     "appId": "org.robotr.ide",
     "productName": "RoboTR",
-    "icon": "docs/logo.png",
+    "icon": "build/icons",
     "linux": {
       "target": ["deb"],
       "category": "Development",

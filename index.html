@@ -33,12 +33,15 @@
           <option value="esp8266:esp8266:nodemcuv2">ESP8266 NodeMCU</option>
         </optgroup>
       </select>
+      <select id="portSec" class="board-dropdown" title="Bağlantı noktası (port) seç">
+        <option value="">port yok</option>
+      </select>
     </div>
     <div class="sag">
       <button id="btnAc" class="ikon-btn" title="Aç (.tr)">
         <svg viewBox="0 0 24 24"><path d="M10 4H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V8c0-1.1-.9-2-2-2h-8z"/></svg>
       </button>
-      <button id="btnSeri" class="ikon-btn" title="Seri Monitör (yakında)">
+      <button id="btnSeri" class="ikon-btn" title="Seri Monitör">
         <svg viewBox="0 0 24 24"><path d="M20 4H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2zm0 14H4V8h16z"/><path d="M6 10h2v2H6zm4 0h2v2h-2z"/></svg>
       </button>
       <span class="logo">RoboTR</span>
@@ -49,6 +52,9 @@
   <div id="govde">
     <!-- SOL ACTIVITY BAR -->
     <nav id="activitybar">
+      <button class="act" data-panel="eskiz" title="Çalışmalarım">
+        <svg viewBox="0 0 24 24"><path d="M14 2H6c-1.1 0-2 .9-2 2v16c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V8l-6-6zm2 16H8v-2h8v2zm0-4H8v-2h8v2zm-3-5V3.5L18.5 9H13z"/></svg>
+      </button>
       <button class="act aktif" data-panel="komut" title="Komutlar">
         <svg viewBox="0 0 24 24"><path d="M3 5h18v2H3zm0 6h18v2H3zm0 6h12v2H3z"/></svg>
       </button>
@@ -71,11 +77,25 @@
         <input id="coreArama" class="yan-input" placeholder="çekirdek ara + Enter (örn: rp2040)" />
         <button id="kartYenile" class="yan-btn tam">↻ Yenile</button>
         <div id="kartListe"></div>
+        <details id="urlBolum">
+          <summary>Ek kart URL'leri</summary>
+          <div class="url-ic">
+            <div class="kucuk">Kart üreticisinin <code>package_..._index.json</code> bağlantısı. Her satıra bir tane (veya virgülle ayır).</div>
+            <textarea id="urlAlan" class="yan-input url-alan" placeholder="https://.../package_xxx_index.json"></textarea>
+            <button id="urlKaydet" class="yan-btn tam">Kaydet ve güncelle</button>
+          </div>
+        </details>
       </div>
       <div class="panel-ic gizli" data-panel="kutuphane">
         <div class="yan-baslik">KÜTÜPHANE</div>
         <input id="libArama" class="yan-input" placeholder="ara + Enter (örn: servo)" />
         <div id="libListe"></div>
+      </div>
+      <div class="panel-ic gizli" data-panel="eskiz">
+        <div class="yan-baslik">ÇALIŞMALARIM</div>
+        <button id="eskizYeni" class="yan-btn tam">+ Yeni çalışma</button>
+        <button id="eskizKlasor" class="yan-btn tam">📁 Klasörü aç</button>
+        <div id="eskizListe"></div>
       </div>
     </aside>
 

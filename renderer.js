@@ -398,6 +398,7 @@ async function dogrula() {
   seriSekmeGec("cikti");
   const v = await window.arduino.version();
   if (!v.ok) { konsolYaz("✓ Çeviri tamam. (arduino-cli yok, derleme atlandı)"); durum("✓ Çeviri tamam", "ok"); return cev.kod; }
+  if (!(await sistemHazirGaranti(aktifFqbn()))) return cev.kod; // Deneyap/ESP izin/pyserial
   konsolYaz("⚙ Derleniyor… (" + aktifFqbn() + ")");
   const r = await window.arduino.derle({ fqbn: aktifFqbn(), kod: cev.kod });
   if (r.ok) { konsolYaz("✓ DERLEME BAŞARILI\n" + (r.stdout || "")); durum("✓ Derleme başarılı", "ok"); }
@@ -419,6 +420,7 @@ async function yukle() {
   if (!v.ok) { durum("✗ arduino-cli kurulu değil", "hata"); konsolYaz("arduino-cli kurulu değil.", true); return; }
   const port = await bagliPortBul();
   if (!port) { durum("✗ Bağlı port yok — USB'yi kontrol et", "hata"); konsolYaz("Hiç seri port yok. Kartı USB'ye tak.", true); return; }
+  if (!(await sistemHazirGaranti(aktifFqbn()))) return; // Deneyap/ESP izin/pyserial
   seriSekmeGec("cikti");   // çıktı sekmesine geç (seri monitörü durdurur, portu serbest bırakır)
   konsolTemizle();         // canlı akış dolduracak
   durum("Karta yükleniyor: " + port + " …");
@@ -427,9 +429,53 @@ async function yukle() {
   else { konsolEkle("\n✗ " + (r.hata || "Yükleme başarısız"), true); durum("✗ Yükleme hatası", "hata"); }
 }
 
+// Deneyap/ESP derleme+yükleme öncesi pyserial + seri port iznini garanti et.
+// (Deneyap/ESP hem compile hem upload'da python esptool çağırır → pyserial şart.)
+// Gerekliyse pkexec ile bir kez kurar; kullanıcı izin vermezse false döner → işlem durdurulur.
+async function sistemHazirGaranti(fqbn) {
+  if (!/^(deneyap|esp32|esp8266):/.test(fqbn || "")) return true;
+  let sd;
+  try { sd = await window.arduino.sistemDurum(); } catch { return true; }
+  if (!sd || !sd.gerekli) return true;
+  // Tam ekran, kapatılamaz bilgilendirme — kullanıcı bekler, başka butona basamaz.
+  modalGoster("Bir kez kurulum yapılıyor",
+    "Deneyap kartı için gerekli izin ve <code>pyserial</code> kuruluyor.<br><br>" +
+    "<b>Birazdan sistem şifren sorulacak.</b> Açılan kutuya şifreni gir.<br>" +
+    "Bu yalnızca ilk seferde olur — sonra bir daha sorulmaz." +
+    "<div id='kurulumBar'><div id='kurulumBarDolu' class='belirsiz'></div></div>" +
+    "<div id='kurulumBilgi'>izin bekleniyor…</div>");
+  durum("Kart erişim izni hazırlanıyor…");
+  let hr;
+  try { hr = await window.arduino.sistemHazirla(); } catch (e) { hr = { ok: false, hata: e.message }; }
+  if (!hr.ok) {
+    modalIcerikYaz("İzin " + (hr.iptal ? "verilmedi" : "tamamlanamadı") + ".<br>" +
+      "<span class='kucuk'>" + esc(hr.hata || "") + "</span><br><br>" +
+      "Deneyap'a derleme/yükleme için bu izin gerekli. Tekrar denemek için yeniden Doğrula'ya bas.");
+    modalButonlar([["Kapat", "ikincil", modalKapat]]);
+    durum("✗ Sistem izni gerekli", "hata");
+    return false;
+  }
+  modalKapat();
+  konsolYaz("✓ İzin hazır, devam ediliyor…");
+  return true;
+}
+
+// İşlem sürerken Doğrula/Yükle'yi kilitle (art arda / çift tıklama engeli)
+function butonlariKilitle(kilit) {
+  const a = document.getElementById("btnCevir"), b = document.getElementById("btnYukle");
+  if (a) a.disabled = kilit;
+  if (b) b.disabled = kilit;
+}
+let _mesgul = false;
+async function mesgulSar(fn) {
+  if (_mesgul) return; // zaten bir derleme/yükleme sürüyor
+  _mesgul = true; butonlariKilitle(true);
+  try { await fn(); } finally { _mesgul = false; butonlariKilitle(false); }
+}
+
 function baglantilariKur() {
-  document.getElementById("btnCevir").onclick = dogrula;
-  document.getElementById("btnYukle").onclick = yukle;
+  document.getElementById("btnCevir").onclick = () => mesgulSar(dogrula);
+  document.getElementById("btnYukle").onclick = () => mesgulSar(yukle);
 
   // activity bar geçişleri
   document.querySelectorAll(".act").forEach((btn) => {
@@ -440,12 +486,35 @@ function baglantilariKur() {
       document.querySelectorAll(".panel-ic").forEach((p) => {
         p.classList.toggle("gizli", p.dataset.panel !== hedef);
       });
-      if (hedef === "kart") kartPaneliDoldur();
+      if (hedef === "kart") { kartPaneliDoldur(); urlYukle(); }
       if (hedef === "kutuphane") libKuruluDoldur();
+      if (hedef === "eskiz") eskizDoldur();
     };
   });
 
   document.getElementById("kartYenile").onclick = kartPaneliDoldur;
+
+  // --- Çalışmalarım (sketchbook) ---
+  document.getElementById("eskizYeni").onclick = () => {
+    editor.setValue(ORNEK);
+    aktifDosya = null;
+    document.querySelector(".sekme").textContent = "robot.tr";
+    durum("Yeni çalışma — Ctrl+S ile Çalışmalarım'a kaydet", "ok");
+  };
+  document.getElementById("eskizKlasor").onclick = () => window.robotr.sketchbookKlasorAc();
+
+  // --- ek kart URL'leri (Arduino IDE "Additional Boards Manager URLs" karşılığı) ---
+  document.getElementById("urlKaydet").onclick = async () => {
+    const ta = document.getElementById("urlAlan");
+    const urls = ta.value.split(/[\n,]+/).map((s) => s.trim()).filter(Boolean);
+    const btn = document.getElementById("urlKaydet");
+    btn.textContent = "kaydediliyor…"; btn.disabled = true;
+    durum("Kart URL'leri kaydediliyor, index güncelleniyor…");
+    const r = await window.arduino.urlSet(urls);
+    btn.textContent = "Kaydet ve güncelle"; btn.disabled = false;
+    durum(r.ok ? "✓ URL'ler kaydedildi, kart listesi güncellendi" : "✗ Hata (Zapret?): " + (r.hata || ""), r.ok ? "ok" : "hata");
+    if (r.ok) { urlYukle(); kartPaneliDoldur(); }
+  };
   document.getElementById("libArama").addEventListener("keydown", (e) => {
     if (e.key === "Enter") libAramaYap(e.target.value.trim());
   });
@@ -485,6 +554,11 @@ function baglantilariKur() {
   const kartSec = document.getElementById("kartSec");
   kartSec.onchange = () => durum("Kart seçildi: " + kartSec.value, "ok");
 
+  // port seçimi (2+ kart bağlıysa kullanıcı seçer)
+  const portSec = document.getElementById("portSec");
+  if (portSec) portSec.onchange = () => { if (portSec.value) durum("Port seçildi: " + portSec.value, "ok"); };
+  portSecDoldur();
+
   // .ino kaydet
   document.getElementById("btnIno").onclick = async () => {
     // sağ paneldeki Arduino kodunu kaydet (elle düzenlenmiş olabilir); boşsa önce üret
@@ -508,15 +582,22 @@ function baglantilariKur() {
     durum("Açıldı: " + ad);
   };
 
-  // Ctrl+S -> .tr kaydet
+  // Ctrl+S -> .tr kaydet (yeni dosyalarda Çalışmalarım klasörünü öner)
   window.addEventListener("keydown", async (e) => {
     if (e.ctrlKey && e.key === "s") {
       e.preventDefault();
+      const vad = aktifDosya || ((await window.robotr.sketchbookYol()) + "/robot.tr");
       const yol = await window.robotr.kaydet({
-        icerik: editor.getValue(), varsayilanAd: aktifDosya || "robot.tr",
+        icerik: editor.getValue(), varsayilanAd: vad,
         uzanti: "tr", baslik: "Türkçe kodu kaydet",
       });
-      if (yol) { aktifDosya = yol; durum("Kaydedildi: " + yol.split("/").pop(), "ok"); }
+      if (yol) {
+        aktifDosya = yol;
+        document.querySelector(".sekme").textContent = yol.split("/").pop();
+        durum("Kaydedildi: " + yol.split("/").pop(), "ok");
+        const ep = document.querySelector(".panel-ic[data-panel='eskiz']");
+        if (ep && !ep.classList.contains("gizli")) eskizDoldur();
+      }
     }
   });
 }
@@ -559,14 +640,16 @@ async function kartPaneliDoldur() {
     arr.forEach((co) => kurulu.add(co.id || co.ID));
   } catch {}
 
+  // Yalnızca KURULU çekirdekleri göster (kurulmamışların uzun "Kur" listesi kafa karıştırıyordu).
+  // Yeni kart kurmak isteyen üstteki "çekirdek ara" kutusundan ekleyebilir.
   html += "<div class='yan-grup'>ÇEKİRDEKLER</div>";
-  html += "<button class='yan-btn tam' id='coreGuncelleBtn'>↻ Çekirdek listesini güncelle</button>";
-  KURULABILIR.forEach(([ad, id]) => {
-    const k = kurulu.has(id);
+  const kurulular = KURULABILIR.filter(([, id]) => kurulu.has(id));
+  if (!kurulular.length) html += "<div class='yan-bos'>kurulu çekirdek yok.<br>Yukarıdan arayıp kurabilirsin.</div>";
+  else kurulular.forEach(([ad, id]) => {
     html += `<div class='yan-oge'><b>${esc(ad)}</b><div class='kucuk'>${id}</div>` +
-      (k ? "<span class='kucuk' style='color:var(--yesil)'>✓ kurulu</span>"
-         : `<button class='yan-btn corekur' data-id="${id}">Kur</button>`) + "</div>";
+      "<span class='kucuk' style='color:var(--yesil)'>✓ kurulu</span></div>";
   });
+  html += "<button class='yan-btn tam' id='coreGuncelleBtn'>↻ Çekirdek listesini güncelle</button>";
 
   el.innerHTML = html;
 
@@ -600,9 +683,60 @@ async function libKuruluDoldur() {
     if (!libs.length) { el.innerHTML = "<div class='yan-bos'>kurulu kütüphane yok.<br>Yukarıdan arayıp kurabilirsin.</div>"; return; }
     el.innerHTML = "<div class='yan-grup'>KURULU</div>" + libs.map((l) => {
       const lib = l.library || l;
-      return `<div class='yan-oge'><b>${esc(lib.name)}</b> <span class='kucuk'>${esc(lib.version || "")}</span></div>`;
+      return `<div class='yan-oge'><b>${esc(lib.name)}</b> <span class='kucuk'>${esc(lib.version || "")}</span>` +
+        `<button class='yan-btn libkaldir' data-isim="${esc(lib.name)}" title="Kaldır">✕ Kaldır</button></div>`;
     }).join("");
+    el.querySelectorAll(".libkaldir").forEach((btn) => {
+      btn.onclick = async () => {
+        const isim = btn.dataset.isim;
+        btn.textContent = "kaldırılıyor…"; btn.disabled = true;
+        durum("Kütüphane kaldırılıyor: " + isim + " …");
+        const r = await window.arduino.libKaldir(isim);
+        durum(r.ok ? "✓ Kaldırıldı: " + isim : "✗ Kaldırılamadı: " + (r.hata || ""), r.ok ? "ok" : "hata");
+        libKuruluDoldur();
+      };
+    });
   } catch { el.innerHTML = "<div class='yan-bos'>okunamadı</div>"; }
+}
+
+// Ek kart URL'lerini textarea'ya yükle (config'te kayıtlı kullanıcı URL'leri)
+async function urlYukle() {
+  const ta = document.getElementById("urlAlan");
+  if (!ta) return;
+  try { const urls = await window.arduino.urlGet(); ta.value = (urls || []).join("\n"); } catch {}
+}
+
+// ---- Çalışmalarım (sketchbook) ----
+function eskizTarih(ms) {
+  if (!ms) return "";
+  const d = new Date(ms);
+  const saat = d.toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" });
+  if (d.toDateString() === new Date().toDateString()) return "bugün " + saat;
+  return d.toLocaleDateString("tr-TR", { day: "2-digit", month: "short" }) + " " + saat;
+}
+
+async function eskizDoldur() {
+  const el = document.getElementById("eskizListe");
+  el.innerHTML = "<div class='yan-bos'>yükleniyor…</div>";
+  let liste = [];
+  try { liste = await window.robotr.sketchbookListe(); } catch {}
+  if (!liste.length) {
+    el.innerHTML = "<div class='yan-bos'>henüz çalışma yok.<br>+ Yeni çalışma ile başla,<br>Ctrl+S ile kaydet.</div>";
+    return;
+  }
+  el.innerHTML = liste.map((s) =>
+    `<div class='yan-oge eskiz-oge' data-yol="${esc(s.yol)}" title="${esc(s.yol)}">` +
+    `<b>${esc(s.ad.replace(/\.tr$/i, ""))}</b><div class='kucuk'>${eskizTarih(s.tarih)}</div></div>`).join("");
+  el.querySelectorAll(".eskiz-oge").forEach((o) => {
+    o.onclick = async () => {
+      const r = await window.robotr.sketchbookOku(o.dataset.yol);
+      if (!r.ok) { durum("✗ Açılamadı: " + (r.hata || ""), "hata"); return; }
+      editor.setValue(r.icerik);
+      aktifDosya = o.dataset.yol;
+      document.querySelector(".sekme").textContent = o.dataset.yol.split("/").pop();
+      durum("Açıldı: " + o.dataset.yol.split("/").pop(), "ok");
+    };
+  });
 }
 
 // ---- ilk açılış kurulum sihirbazı ----
@@ -644,9 +778,11 @@ async function kurulumSihirbazi() {
   const deneyap = kartlar.find((k) => k.id === "deneyap:esp32");
   if (deneyap && !deneyap.kurulu) {
     modalGoster("Deneyap çekirdeği kuruluyor",
-      "Deneyap kartları için gerekli çekirdek indiriliyor — büyük dosya, biraz sürebilir." +
+      "Deneyap kartları için gerekli çekirdek indiriliyor.<br>" +
+      "<b>Bu yalnızca ilk açılışta bir kez olur.</b> İnternet hızına göre birkaç dakika sürebilir — " +
+      "pencereyi kapatma, donmuş değil." +
       "<div id='kurulumBar'><div id='kurulumBarDolu'></div></div><div id='kurulumBilgi'>başlıyor…</div>" +
-      "<span class='kucuk'>GitHub'dan iniyor; takılırsa Zapret'i aç.</span>");
+      "<span class='kucuk'>GitHub'dan iniyor. Lütfen Bekle!</span>");
     kurulumHizReset();
     await window.arduino.coreGuncelle();
     const r = await window.arduino.coreKur("deneyap:esp32");
@@ -659,41 +795,44 @@ async function kurulumSihirbazi() {
     boardSelectorDoldur(); // Deneyap kartları dropdown'a düşsün
   }
 
-  // 2) DİĞER kartları (Deneyap hariç) kullanıcıya sor
-  const digerleri = kartlar.filter((k) => k.id !== "deneyap:esp32");
-  if (digerleri.every((k) => k.kurulu)) { modalKapat(); durum("Çekirdekler hazır ✓", "ok"); return; }
+  // Diğer kartlar (ESP32/ESP8266/Arduino) artık SORULMAZ — gerekirse kullanıcı
+  // Kart Yöneticisi'nden ekler. Deneyap zaten otomatik kuruldu, gerisi gereksiz soru.
+  modalKapat();
+  durum("Hazır ✓", "ok");
+}
 
-  const cbHtml = digerleri.map((k) =>
-    `<label class='modal-cb'><input type='checkbox' value='${esc(k.id)}' ${k.kurulu ? "checked disabled" : ""}> ` +
-    `${esc(k.ad)}${k.kurulu ? " <span class='kucuk'>(kurulu ✓)</span>" : ""}</label>`).join("");
+// Sistem izinleri (seri port + pyserial) eksikse bir kez pkexec ile kalıcı çözer.
+// Sihirbazın sonunda çağrılır; gerek yoksa sadece modalı kapatır.
+async function sistemHazirlikKontrol() {
+  let d;
+  try { d = await window.arduino.sistemDurum(); } catch { modalKapat(); return; }
+  if (!d || !d.gerekli) { modalKapat(); return; }
 
-  modalGoster("Başka hangi kartları kullanacaksın?",
-    "Deneyap hazır ✓<br>Kullanacağın diğer kartları işaretle:<br>" + cbHtml +
-    "<br><span class='kucuk'>Sonradan Kart Yöneticisi'nden de ekleyebilirsin.</span>");
-
+  modalGoster("Son adım: kart erişim izni",
+    "Kartlara yükleme yapabilmek için <b>bir kez</b> sistem izni gerekiyor:" +
+    "<br>• USB port erişimi" + (d.pyserial ? "" : "<br>• Deneyap için gerekli <code>pyserial</code>") +
+    "<br><br>Onaylayınca sistem şifren sorulacak. Bu yalnızca ilk kurulumda gerekir, " +
+    "bir daha sorulmaz.");
   modalButonlar([
-    ["Seçilenleri Kur", "", async () => {
-      const secili = [...document.querySelectorAll("#modalIcerik input:checked:not(:disabled)")].map((i) => i.value);
-      if (!secili.length) { modalKapat(); return; }
-      await window.arduino.coreGuncelle();
-      for (const id of secili) {
-        modalIcerikYaz("İndiriliyor: <b>" + esc(id) + "</b>" +
-          "<div id='kurulumBar'><div id='kurulumBarDolu'></div></div>" +
-          "<div id='kurulumBilgi'>başlıyor…</div>");
-        kurulumHizReset();
-        const r = await window.arduino.coreKur(id);
-        if (!r.ok) {
-          modalIcerikYaz("<b>" + esc(id) + "</b> kurulamadı:<br><span class='kucuk'>" + esc(r.hata || "") +
-            "</span><br><br>Zapret açıkken tekrar deneyebilirsin.");
-          modalButonlar([["Kapat", "ikincil", modalKapat]]);
-          return;
-        }
+    ["İzin ver ve hazırla", "", async () => {
+      modalIcerikYaz("İzin uygulanıyor… birazdan şifre kutusu açılır." +
+        "<div id='kurulumBar'><div id='kurulumBarDolu' style='width:60%'></div></div>" +
+        "<div id='kurulumBilgi'>bekleniyor…</div>");
+      const r = await window.arduino.sistemHazirla();
+      if (r.ok) {
+        modalIcerikYaz("✓ Hazır! Artık kartlara yükleme yapabilirsin.");
+        modalButonlar([["Tamam", "", modalKapat]]);
+        durum("Sistem hazır ✓", "ok");
+      } else {
+        modalIcerikYaz((r.iptal ? "İzin verilmedi." : "İzin tamamlanamadı:") +
+          "<br><span class='kucuk'>" + esc(r.hata || "") + "</span><br><br>" +
+          "İzin vermeden de kullanabilirsin ama Deneyap'a yükleme çalışmayabilir. " +
+          "Sonra tekrar denemek için uygulamayı yeniden başlat.");
+        modalButonlar([["Kapat", "ikincil", modalKapat]]);
+        durum("Sistem izni atlandı", "");
       }
-      modalKapat();
-      durum("Seçilen çekirdekler kuruldu ✓", "ok");
-      boardSelectorDoldur(); // yeni kartlar dropdown'a
     }],
-    ["Şimdi Değil", "ikincil", modalKapat],
+    ["Şimdi değil", "ikincil", modalKapat],
   ]);
 }
 
@@ -784,16 +923,48 @@ function seriSekmeGec(hangi) {
   else seriDurdur();
 }
 
+// Toolbar'daki port seçicide kullanıcının seçtiği port (boşsa null)
+function aktifPort() {
+  const sel = document.getElementById("portSec");
+  return sel && sel.value ? sel.value : null;
+}
+
 async function bagliPortBul() {
+  // 1) Kullanıcı port seçtiyse ona saygı duy (2+ kart senaryosu)
+  const secili = aktifPort();
+  if (secili) return secili;
+  // 2) Seçim yoksa otomatik bul (tek kart senaryosu)
   try {
     const b = await window.arduino.bagliKartlar();
     const j = JSON.parse(b.stdout || "{}");
     const portlar = j.detected_ports || [];
     const eslesen = portlar.find((x) => x.matching_boards && x.matching_boards.length);
     const seri = portlar.find((x) => x.port && x.port.protocol === "serial");
-    const secili = eslesen || seri;
-    return secili ? secili.port.address : null;
+    const sec = eslesen || seri;
+    return sec ? sec.port.address : null;
   } catch { return null; }
+}
+
+// Toolbar port seçiciyi bağlı seri portlarla doldur (mevcut seçimi korur)
+async function portSecDoldur() {
+  const sel = document.getElementById("portSec");
+  if (!sel) return;
+  const onceki = sel.value;
+  let portlar = [];
+  try {
+    const b = await window.arduino.bagliKartlar();
+    const j = JSON.parse(b.stdout || "{}");
+    portlar = (j.detected_ports || []).filter((p) => p.port && p.port.protocol === "serial");
+  } catch {}
+  if (!portlar.length) { sel.innerHTML = "<option value=''>port yok</option>"; return; }
+  sel.innerHTML = portlar.map((p) => {
+    const adr = p.port.address;
+    const mb = p.matching_boards && p.matching_boards[0];
+    const etiket = mb ? `${mb.name} · ${adr}` : adr;
+    return `<option value="${esc(adr)}">${esc(etiket)}</option>`;
+  }).join("");
+  // önceki seçim hâlâ takılıysa koru; değilse ilk port otomatik seçili kalır
+  if (portlar.some((p) => p.port.address === onceki)) sel.value = onceki;
 }
 
 async function seriBaslat() {
@@ -830,6 +1001,7 @@ async function portKontrol() {
   // kart paneli açıksa listeyi tazele
   const kartPanel = document.querySelector(".panel-ic[data-panel='kart']");
   if (kartPanel && !kartPanel.classList.contains("gizli")) kartPaneliDoldur();
+  portSecDoldur(); // toolbar port seçiciyi güncel tut
   if (!ilkTarama) durum(imza ? "🔌 Kart algılandı: " + imza : "Kart çıkarıldı", imza ? "ok" : "");
 }
 
@@ -843,7 +1015,7 @@ async function coreAramaYap(q) {
   try {
     const j = JSON.parse(r.stdout || "{}");
     const plats = (j.platforms || []).slice(0, 30);
-    if (!plats.length) { el.innerHTML = "<div class='yan-bos'>sonuç yok</div>"; return; }
+    if (!plats.length) { el.innerHTML = "<div class='yan-bos'>sonuç yok.<br>Kart listesi güncel değilse ↻ Yenile'ye bas;<br>özel kart için aşağıdan URL ekle.</div>"; return; }
     el.innerHTML = "<div class='yan-grup'>SONUÇLAR (" + plats.length + ")</div>" + plats.map((p) => {
       const id = p.id || p.ID || "";
       const ver = p.latest_version || (typeof p.latest === "string" ? p.latest : "");

@@ -11,7 +11,12 @@ function ifadeCevir(ifade, nesneler) {
   let s = ifade.trim();
   if (/^".*"$/.test(s)) return s; // saf metin
   s = s.replace(/ölçekle\s+(\S+)\s+(\S+)\s+(\S+)\s+(\S+)\s+(\S+)/g, "map($1, $2, $3, $4, $5)");
+  // 5 değer eşleşmediyse "ölçekle" kelimesi kaldı demektir -> eksik kullanım
+  if (/ölçekle\b/.test(s)) // baştaki \b ö (ASCII dışı) ile çalışmaz; sondaki yeterli
+    throw new CeviriHatasi("'ölçekle' 5 değer ister: ölçekle <değer> <girişMin> <girişMax> <çıkışMin> <çıkışMax>. Örn: ölçekle deger 0 1023 0 255");
   s = s.replace(/rastgele\s+(\S+)\s+(\S+)/g, "random($1, $2)");
+  if (/\brastgele\b/.test(s))
+    throw new CeviriHatasi("'rastgele' 2 değer ister: rastgele <alt> <üst>. Örn: rastgele 2 7");
   s = s.replace(/\boku\s+/g, ""); // "oku" opsiyonel — girişler zaten otomatik okunur
   // tanımlı giriş adları (buton/pot/mesafe) -> okuma fonksiyonu.
   // Tek geçişli alternation: üretilen digitalRead(x) içindeki x tekrar sarmalanmaz.
