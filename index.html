@@ -103,12 +103,15 @@
     <main id="orta">
       <div id="editorBolme">
         <div id="solEditor">
-          <div id="sekmeler"><div class="sekme aktif">robot.tr</div></div>
+          <div id="sekmeler"></div>
           <div id="editor"></div>
         </div>
-        <div id="gutterY" class="gutter-yatay" title="Sürükle: panel genişliği"></div>
-        <div id="sagEditor">
-          <div id="sekmeler2"><div class="sekme aktif">robot.ino · Arduino</div></div>
+        <div id="gutterY" class="gutter-yatay gizli" title="Sürükle: panel genişliği"></div>
+        <div id="sagEditor" class="gizli">
+          <div id="sekmeler2">
+            <div class="sekme aktif">robot.ino · Arduino</div>
+            <div class="sekme-kapat" id="arduinoKapat" title="Arduino panelini gizle">×</div>
+          </div>
           <div id="arduinoEditor"></div>
         </div>
       </div>
@@ -117,14 +120,17 @@
         <div id="konsolSekme">
           <div class="ksekme aktif" data-sekme="cikti">Çıktı</div>
           <div class="ksekme" data-sekme="seri">Seri Monitör</div>
+          <div class="ksekme" data-sekme="cizici">Seri Çizici</div>
           <div id="seriKontrol">
             <span id="seriDurum" class="kucuk-bilgi">bağlanıyor…</span>
+            <label class="seri-tik" title="Açıkken yeni veri gelince en alta iner"><input type="checkbox" id="otoKaydir" checked> Oto. kaydır</label>
             <button id="btnSeriTemizle" class="kucuk-link">Temizle</button>
           </div>
           <button id="btnIno" class="kucuk-link" title="Arduino kodunu .ino olarak kaydet">⬇ .ino Kaydet</button>
         </div>
         <pre id="konsol"></pre>
         <pre id="seriMonitor" class="gizli"></pre>
+        <div id="seriCiziciSar" class="gizli"><canvas id="seriCizici"></canvas></div>
       </div>
     </main>
   </div>

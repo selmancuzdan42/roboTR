@@ -210,8 +210,9 @@ function cevir(kaynak) {
       if (e === "yan") ekle(`digitalWrite(${ad}, HIGH);`);
       else if (e === "sön") ekle(`digitalWrite(${ad}, LOW);`);
       else if (e === "parlak") {
-        if (!/^\d+$/.test(parts[2] || "")) throw new CeviriHatasi(`Satır ${no}: 'parlak' için 0-255 değer gerekli.`);
-        ekle(`analogWrite(${ad}, ${parts[2]});`);
+        const v = parts.slice(2).join(" ");
+        if (!v) throw new CeviriHatasi(`Satır ${no}: 'parlak' için değer gerekli (0-255 sayı veya bir değişken).`);
+        ekle(`analogWrite(${ad}, ${ifadeCevir(v, nesneler)});`);
       } else throw new CeviriHatasi(`Satır ${no}: led için bilinmeyen komut '${e}'. (yan/sön/parlak)`);
 
     } else if (nes.tip === "motor") {

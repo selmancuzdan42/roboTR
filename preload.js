@@ -23,6 +23,7 @@ contextBridge.exposeInMainWorld("robotr", {
   sketchbookOku: (yol) => ipcRenderer.invoke("sketchbook-oku", yol),
   sketchbookYeni: (sablon) => ipcRenderer.invoke("sketchbook-yeni", sablon),
   sketchbookKlasorAc: () => ipcRenderer.invoke("sketchbook-klasor-ac"),
+  sketchbookRename: (opt) => ipcRenderer.invoke("sketchbook-rename", opt),
 });
 
 // arduino-cli köprüsü (kart + kütüphane yöneticisi)
@@ -63,4 +64,10 @@ contextBridge.exposeInMainWorld("yukleme", {
 // canlı çekirdek kurulum ilerlemesi köprüsü
 contextBridge.exposeInMainWorld("kurulum", {
   onVeri: (cb) => ipcRenderer.on("kurulum-veri", (_e, s) => cb(s)),
+});
+
+// üst menü köprüsü (Örnekler menüsü + Dosya>Aç)
+contextBridge.exposeInMainWorld("menu", {
+  onOrnek: (cb) => ipcRenderer.on("ornek-yukle", (_e, d) => cb(d)),
+  onAc: (cb) => ipcRenderer.on("menu-ac", () => cb()),
 });

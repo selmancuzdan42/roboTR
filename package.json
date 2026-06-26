@@ -1,6 +1,6 @@
 {
   "name": "robotr-ide",
-  "version": "0.1.2",
+  "version": "0.1.3",
   "description": "RoboTR - Türkçe Robotik Kodlama IDE",
   "main": "main.js",
   "author": "Selman Cüzdan",
@@ -26,7 +26,7 @@
       "category": "Development",
       "maintainer": "Selman Cüzdan <selmanfarisicuzdan@gmail.com>"
     },
-    "files": ["main.js", "preload.js", "index.html", "style.css", "renderer.js", "transpiler.js", "docs/logo.png", "node_modules/monaco-editor/min/**"],
+    "files": ["main.js", "preload.js", "index.html", "style.css", "renderer.js", "transpiler.js", "ornekler.js", "docs/logo.png", "node_modules/monaco-editor/min/**"],
     "extraResources": [{ "from": "vendor/arduino-cli", "to": "arduino-cli" }]
   }
 }

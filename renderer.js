@@ -2,76 +2,79 @@
 // Node yok: çeviri/dosya işlemleri window.robotr (preload) üzerinden.
 // require/define global'leri = Monaco loader.js (AMD), temiz yüklenir.
 
+// [etiket, eklenecek snippet, açıklama]
+//   snippet'teki ${1:x} alanları eklenince SEÇİLİ gelir → öğrenci Tab'la gezip doldurur
+//   açıklama: komutun ne yaptığını öğrenciye anlatır
 const PALET = {
   "LED'ler": [
-    ["LED tanımla", "led tanımla led1 = 13"],
-    ["LED yak", "led1 yan"],
-    ["LED söndür", "led1 sön"],
+    ["LED tanımla", "led tanımla ${1:led1} = ${2:13}", "LED'i bir pine bağla (örn. 13)"],
+    ["LED yak", "${1:led1} yan", "LED'i aç"],
+    ["LED söndür", "${1:led1} sön", "LED'i kapat"],
   ],
   "LCD'ler": [
-    ["LCD tanımla", "lcd tanımla ekran = 12,11,5,4,3,2"],
-    ["LCD'ye yaz", 'ekran yaz "Merhaba"'],
-    ["İmleç git", "ekran imleç 0 1"],
-    ["LCD temizle", "ekran temizle"],
+    ["LCD tanımla", "lcd tanımla ${1:ekran} = 12,11,5,4,3,2", "LCD ekranı 6 pine bağla"],
+    ["LCD'ye yaz", '${1:ekran} yaz "${2:Merhaba}"', "Ekrana yazı yazdır"],
+    ["İmleç git", "${1:ekran} imleç ${2:0} ${3:1}", "Yazma konumunu değiştir (sütun, satır)"],
+    ["LCD temizle", "${1:ekran} temizle", "Ekranı boşalt"],
   ],
   "Motorlar": [
-    ["Motor tanımla", "motor tanımla motorSag = 5, 6, 9"],
-    ["İleri", "motorSag ilerle 255"],
-    ["Geri", "motorSag geri 255"],
-    ["Dur", "motorSag dur"],
+    ["Motor tanımla", "motor tanımla ${1:motorSag} = ${2:5}, ${3:6}, ${4:9}", "DC motoru bağla (yön1, yön2, hız)"],
+    ["İleri", "${1:motorSag} ilerle ${2:255}", "İleri git (hız 0-255)"],
+    ["Geri", "${1:motorSag} geri ${2:255}", "Geri git (hız 0-255)"],
+    ["Dur", "${1:motorSag} dur", "Motoru durdur"],
   ],
   "Servo": [
-    ["Servo tanımla", "servo tanımla kol = 9"],
-    ["Açıya dön", "kol dön 90"],
+    ["Servo tanımla", "servo tanımla ${1:kol} = ${2:9}", "Servo motoru bir pine bağla"],
+    ["Açıya dön", "${1:kol} dön ${2:90}", "Belirtilen açıya dön (0-180)"],
   ],
   "Buzzer": [
-    ["Buzzer tanımla", "buzzer tanımla zil = 8"],
-    ["Öt (frekans)", "zil öt 1000"],
-    ["Sus", "zil sus"],
+    ["Buzzer tanımla", "buzzer tanımla ${1:zil} = ${2:8}", "Buzzer'ı bir pine bağla"],
+    ["Öt (frekans)", "${1:zil} öt ${2:1000}", "Ses çıkar (frekans, Hz)"],
+    ["Sus", "${1:zil} sus", "Sesi kes"],
   ],
   "Butonlar": [
-    ["Buton tanımla", "buton tanımla buton1 = 2"],
-    ["Basınca (koşul)", "eğer buton1 == 1"],
-    ["Buton değerini al", "deger = buton1"],
+    ["Buton tanımla", "buton tanımla ${1:buton1} = ${2:2}", "Butonu bir pine bağla"],
+    ["Basınca (koşul)", "eğer ${1:buton1} == 1", "Butona basılıysa çalışır"],
+    ["Buton değerini al", "${1:deger} = ${2:buton1}", "Buton durumunu değişkene al (0/1)"],
   ],
   "Analog": [
-    ["Potansiyometre tanımla", "pot tanımla pot1 = A0"],
-    ["Pot değerini al", "deger = pot1"],
-    ["Şu değerden büyükse", "eğer pot1 > 250"],
-    ["Ölçekle (map)", "ölçekle deger 0 1023 0 255"],
-    ["LED parlaklık (PWM)", "led1 parlak 128"],
+    ["Potansiyometre tanımla", "pot tanımla ${1:pot1} = ${2:A0}", "Potansiyometreyi analog pine bağla"],
+    ["Pot değerini al", "${1:deger} = ${2:pot1}", "Pot değerini al (0-1023)"],
+    ["Şu değerden büyükse", "eğer ${1:pot1} > ${2:250}", "Değer büyükse çalışır"],
+    ["Ölçekle (map)", "ölçekle ${1:deger} 0 1023 0 255", "Aralığı dönüştür (0-1023 → 0-255)"],
+    ["LED parlaklık (PWM)", "${1:led1} parlak ${2:128}", "LED'i kısık/parlak yak (0-255)"],
   ],
   "Sensörler": [
-    ["Mesafe (HC-SR04) tanımla", "mesafe tanımla mesafe1 = 9, 8"],
-    ["Yakınsa (koşul)", "eğer mesafe1 < 20"],
-    ["Mesafe değerini al", "deger = mesafe1"],
+    ["Mesafe (HC-SR04) tanımla", "mesafe tanımla ${1:mesafe1} = ${2:9}, ${3:8}", "Mesafe sensörünü bağla (trig, echo)"],
+    ["Yakınsa (koşul)", "eğer ${1:mesafe1} < ${2:20}", "Engel yakınsa çalışır (cm)"],
+    ["Mesafe değerini al", "${1:deger} = ${2:mesafe1}", "Ölçülen mesafeyi al (cm)"],
   ],
   "RGB LED": [
-    ["RGB tanımla", "rgb tanımla rgb1 = 9, 10, 11"],
-    ["Renk ver (R G B)", "rgb1 renk 255 0 0"],
+    ["RGB tanımla", "rgb tanımla ${1:rgb1} = ${2:9}, ${3:10}, ${4:11}", "RGB LED'i bağla (kırmızı, yeşil, mavi)"],
+    ["Renk ver (R G B)", "${1:rgb1} renk ${2:255} ${3:0} ${4:0}", "Renk ayarla (her biri 0-255)"],
   ],
   "Değişken & Koşul": [
-    ["Sayı tanımla", "sayı deger = 0"],
-    ["Değer ata", "deger = oku pot1"],
-    ["Rastgele sayı", "deger = rastgele 2 7"],
-    ["Eğer (koşul)", "eğer deger > 200"],
-    ["Değilse eğer", "değilse eğer deger > 100"],
-    ["Değilse", "değilse"],
-    ["Blok bitir", "bitir"],
+    ["Sayı tanımla", "sayı ${1:deger} = ${2:0}", "Bir sayı değişkeni oluştur"],
+    ["Değer ata", "${1:deger} = ${2:oku pot1}", "Değişkene yeni değer koy"],
+    ["Rastgele sayı", "${1:deger} = rastgele ${2:2} ${3:7}", "İki sayı arası rastgele üret"],
+    ["Eğer (koşul)", "eğer ${1:deger} > ${2:200}", "Koşul doğruysa çalışır (genelde büyükse)"],
+    ["Değilse eğer", "değilse eğer ${1:deger} > ${2:100}", "Önceki tutmazsa başka koşul dene"],
+    ["Değilse", "değilse", "Hiçbiri tutmazsa çalışır"],
+    ["Blok bitir", "bitir", "eğer / tekrarla bloğunu kapat"],
   ],
   "Seri Monitör": [
-    ["Seri başlat", "seri başlat"],
-    ["Seri başlat (hız)", "seri başlat(115200)"],
-    ["Metin yaz (satır atla)", 'seri yaz "Merhaba"'],
-    ["Yazdır (satır atlamaz)", 'seri yazdır "deger: "'],
-    ["Değer yaz", "seri yaz deger"],
-    ["Buton değeri yaz", "seri yaz oku buton1"],
+    ["Seri başlat", "seri başlat", "Bilgisayarla haberleşmeyi aç"],
+    ["Seri başlat (hız)", "seri başlat(${1:115200})", "Belirli hızda başlat (baud)"],
+    ["Metin yaz (satır atla)", 'seri yaz "${1:Merhaba}"', "Yazı gönder, sonra alt satıra geç"],
+    ["Yazdır (satır atlamaz)", 'seri yazdır "${1:deger: }"', "Yazı gönder, aynı satırda kal"],
+    ["Değer yaz", "seri yaz ${1:deger}", "Bir değişkenin değerini göster"],
+    ["Buton değeri yaz", "seri yaz oku ${1:buton1}", "Buton durumunu ekrana yaz"],
   ],
   "Kontrol": [
-    ["Bekle (ms)", "bekle 1000"],
-    ["Tekrarla", "tekrarla 3"],
-    ["Blok bitir", "bitir"],
-    ["Yorum", "# açıklama"],
+    ["Bekle (ms)", "bekle ${1:1000}", "Belirtilen süre dur (1000 = 1 saniye)"],
+    ["Tekrarla", "tekrarla ${1:3}", "İçindekini belirtilen kez tekrarla"],
+    ["Blok bitir", "bitir", "tekrarla / eğer bloğunu kapat"],
+    ["Yorum", "# ${1:açıklama}", "Çalışmayan not satırı"],
   ],
 };
 
@@ -208,10 +211,12 @@ function paletiKur() {
 
     const grup = document.createElement("div");
     grup.className = "palet-grup";
-    ogeler.forEach(([etiket, metin]) => {
+    ogeler.forEach(([etiket, metin, aciklama]) => {
       const b = document.createElement("button");
       b.className = "palet-btn";
-      b.textContent = etiket;
+      b.innerHTML = "<span class='pb-ad'>" + esc(etiket) + "</span>" +
+        (aciklama ? "<span class='pb-ack'>" + esc(aciklama) + "</span>" : "");
+      b.title = metin.replace(/\$\{\d+:([^}]*)\}/g, "$1").replace(/\$\d+/g, ""); // önizleme (placeholder'sız)
       b.onclick = () => komutEkle(metin);
       grup.appendChild(b);
     });
@@ -237,10 +242,19 @@ function paletiKur() {
   }
 }
 
-function komutEkle(metin) {
+function komutEkle(snippet) {
   if (!editor) return;
-  const sec = editor.getSelection();
-  editor.executeEdits("palet", [{ range: sec, text: metin + "\n", forceMoveMarkers: true }]);
+  editor.focus();
+  // Snippet modu: ${1:deger} gibi alanlar seçili gelir, öğrenci Tab'la gezip doldurur
+  const ctrl = editor.getContribution("snippetController2");
+  if (ctrl && typeof ctrl.insert === "function") {
+    ctrl.insert(snippet + "\n");
+  } else {
+    // yedek: placeholder'ları temizleyip düz ekle
+    const duz = snippet.replace(/\$\{\d+:([^}]*)\}/g, "$1").replace(/\$\d+/g, "");
+    const sec = editor.getSelection();
+    editor.executeEdits("palet", [{ range: sec, text: duz + "\n", forceMoveMarkers: true }]);
+  }
   editor.focus();
 }
 
@@ -344,6 +358,11 @@ require(["vs/editor/editor.main"], function () {
     scrollBeyondLastLine: false,
   });
 
+  // ilk sekme = editör'ün başlangıç modeli
+  sekmeler.push({ id: ++_sekmeSayac, ad: "robot.tr", yol: null, model: editor.getModel(), arduinoIcerik: "" });
+  aktifSekmeId = _sekmeSayac;
+  sekmeBarCiz();
+
   paletiKur();
   baglantilariKur();
   durum("Hazır. Kod yaz, ✓ Doğrula'ya bas.");
@@ -377,8 +396,19 @@ function konsolEkle(metin, hata = false) {
 }
 
 // sadece çeviri (.ino Kaydet için) — Arduino kodunu sağ panele yazar
+// Sağ Arduino paneli: Doğrula'ya basınca açılır, × ile kapanır. Görünürlük SEKME BAŞINA tutulur.
+function sagPanelDom(goster) {
+  document.getElementById("sagEditor").classList.toggle("gizli", !goster);
+  document.getElementById("gutterY").classList.toggle("gizli", !goster);
+  const ed = goster ? arduinoEditor : editor;
+  if (ed) setTimeout(() => ed.layout(), 0);
+}
+function arduinoPaneliGoster() { const s = aktifSekme(); if (s) s.arduinoGoster = true; sagPanelDom(true); }
+function arduinoPaneliGizle() { const s = aktifSekme(); if (s) s.arduinoGoster = false; sagPanelDom(false); }
+
 function cevirCalistir() {
   const r = window.robotr.cevir(editor.getValue());
+  arduinoPaneliGoster();
   if (r.ok) { arduinoEditor.setValue(r.kod); durum("✓ Çeviri başarılı.", "ok"); return r.kod; }
   arduinoEditor.setValue("// HATA: " + r.hata);
   durum("✗ " + r.hata, "hata");
@@ -388,6 +418,7 @@ function cevirCalistir() {
 // ✓ Doğrula: Türkçe -> Arduino (sağ panel) + gerçek arduino-cli derleme (alt konsol)
 async function dogrula() {
   const cev = window.robotr.cevir(editor.getValue());
+  arduinoPaneliGoster();                    // Doğrula'ya basıldı → sağ panel açılsın
   if (!cev.ok) {
     arduinoEditor.setValue("// ÇEVİRİ HATASI\n// " + cev.hata);
     konsolYaz("✗ " + cev.hata, true);
@@ -408,6 +439,7 @@ async function dogrula() {
 
 // ▶ Yükle: çevir + derle + karta gönder (bağlı kartın portuna)
 async function yukle() {
+  arduinoPaneliGoster(); // yükleme = Arduino kodu üretildi, panel görünsün
   // Sağ panelde geçerli Arduino kodu varsa onu yükle (kullanıcı elle düzenlemiş olabilir);
   // yoksa Türkçe koddan üret.
   let arduinoKod = arduinoEditor.getValue();
@@ -460,11 +492,142 @@ async function sistemHazirGaranti(fqbn) {
   return true;
 }
 
+// ---- Çoklu sekme (her sekme = bir .tr çalışması) ----
+// Her sekme kendi Monaco modelini (içerik + geri-al geçmişi) ve Arduino çıktısını tutar.
+let sekmeler = [];          // { id, ad, yol, model, arduinoIcerik }
+let aktifSekmeId = null;
+let _sekmeSayac = 0;
+
+function aktifSekme() { return sekmeler.find((s) => s.id === aktifSekmeId); }
+
+function sekmeBarCiz() {
+  const bar = document.getElementById("sekmeler");
+  if (!bar) return;
+  bar.innerHTML = "";
+  sekmeler.forEach((s) => {
+    const d = document.createElement("div");
+    d.className = "sekme" + (s.id === aktifSekmeId ? " aktif" : "");
+    const ad = document.createElement("span");
+    ad.className = "sekme-ad"; ad.textContent = s.ad;
+    ad.title = "Tıkla: geç · Çift tıkla: yeniden adlandır";
+    ad.onclick = () => sekmeGec(s.id);
+    ad.ondblclick = (e) => { e.stopPropagation(); sekmeAdiDuzenle(s, ad); };
+    const kapat = document.createElement("span");
+    kapat.className = "sekme-kapat"; kapat.textContent = "×"; kapat.title = "Kapat";
+    kapat.onclick = (e) => { e.stopPropagation(); sekmeKapat(s.id); };
+    d.appendChild(ad); d.appendChild(kapat);
+    bar.appendChild(d);
+  });
+  const yeni = document.createElement("div");
+  yeni.className = "sekme-yeni"; yeni.textContent = "+"; yeni.title = "Yeni çalışma";
+  yeni.onclick = () => sekmeEkle("robot.tr", ORNEK, null);
+  bar.appendChild(yeni);
+}
+
+function sekmeGec(id) {
+  const s = sekmeler.find((x) => x.id === id);
+  if (!s) return;
+  const onceki = aktifSekme();
+  if (onceki && arduinoEditor) onceki.arduinoIcerik = arduinoEditor.getValue(); // sağ paneli sakla
+  aktifSekmeId = id;
+  aktifDosya = s.yol;
+  editor.setModel(s.model);
+  if (arduinoEditor) arduinoEditor.setValue(s.arduinoIcerik || "// 'Doğrula'ya basınca Arduino kodu burada görünür. Elle de düzenleyebilirsin.");
+  sagPanelDom(!!s.arduinoGoster); // bu sekmenin panel durumunu uygula
+  sekmeBarCiz();
+  editor.focus();
+}
+
+// Yeni sekme aç (varsa zaten açık dosyayı tekrar açmaz, ona geçer)
+function sekmeEkle(ad, icerik, yol) {
+  if (yol) {
+    const mevcut = sekmeler.find((s) => s.yol === yol);
+    if (mevcut) { sekmeGec(mevcut.id); return mevcut; }
+  }
+  const model = monaco.editor.createModel(icerik != null ? icerik : ORNEK, "robotr");
+  const s = { id: ++_sekmeSayac, ad: ad || "robot.tr", yol: yol || null, model, arduinoIcerik: "" };
+  sekmeler.push(s);
+  sekmeGec(s.id);
+  return s;
+}
+
+function sekmeKapat(id) {
+  const i = sekmeler.findIndex((x) => x.id === id);
+  if (i < 0) return;
+  sekmeler[i].model.dispose();
+  sekmeler.splice(i, 1);
+  if (!sekmeler.length) { sekmeEkle("robot.tr", ORNEK, null); return; } // en az bir sekme kalsın
+  if (aktifSekmeId === id) sekmeGec(sekmeler[Math.max(0, i - 1)].id);
+  else sekmeBarCiz();
+}
+
+// Sekme adını çift tıklayınca inline düzenle (kaydedilmiş dosyaysa diskte de yeniden adlandırır)
+function sekmeAdiDuzenle(s, adEl) {
+  const inp = document.createElement("input");
+  inp.className = "sekme-ad-input";
+  inp.value = s.ad.replace(/\.tr$/i, "");
+  adEl.replaceWith(inp);
+  inp.focus(); inp.select();
+  let kapandi = false;
+  const bitir = async (kaydet) => {
+    if (kapandi) return; kapandi = true;
+    const yeni = inp.value.trim();
+    if (kaydet && yeni && (yeni + ".tr") !== s.ad && yeni !== s.ad) {
+      if (s.yol) {
+        const r = await window.robotr.sketchbookRename({ yol: s.yol, yeniAd: yeni });
+        if (r.ok) {
+          s.yol = r.yol; s.ad = r.ad;
+          if (aktifSekmeId === s.id) aktifDosya = r.yol;
+          const ep = document.querySelector(".panel-ic[data-panel='eskiz']");
+          if (ep && !ep.classList.contains("gizli")) eskizDoldur();
+          durum("Yeniden adlandırıldı: " + r.ad, "ok");
+        } else durum("✗ " + (r.hata || "Yeniden adlandırılamadı"), "hata");
+      } else {
+        s.ad = yeni.toLowerCase().endsWith(".tr") ? yeni : yeni + ".tr";
+      }
+    }
+    sekmeBarCiz();
+  };
+  inp.onblur = () => bitir(true);
+  inp.onkeydown = (e) => {
+    if (e.key === "Enter") { e.preventDefault(); bitir(true); }
+    else if (e.key === "Escape") { e.preventDefault(); bitir(false); }
+  };
+}
+
+// Aktif sekmenin adını/yolunu güncelle (kaydetten sonra) ve sekme barını tazele
+function aktifSekmeGuncelle(ad, yol) {
+  const s = aktifSekme();
+  if (!s) return;
+  if (ad) s.ad = ad;
+  if (yol !== undefined) s.yol = yol;
+  sekmeBarCiz();
+}
+
+// Türkçe (.tr) dosya aç — toolbar butonu + Dosya menüsü ortak kullanır
+async function dosyaAc() {
+  const sonuc = await window.robotr.ac();
+  if (!sonuc) return;
+  const ad = sonuc.yol.split("/").pop();
+  sekmeEkle(ad, sonuc.icerik, sonuc.yol); // yeni sekmede aç (zaten açıksa ona geçer)
+  durum("Açıldı: " + ad);
+}
+
+// Üst menüdeki "Örnekler"den seçilen kodu yeni sekmede aç
+function ornekYukle({ ad, kod }) {
+  if (!editor) return;
+  sekmeEkle(ad + " (örnek)", kod, null);
+  durum("Örnek yüklendi: " + ad + " — düzenleyip Ctrl+S ile Çalışmalarım'a kaydet", "ok");
+}
+
 // İşlem sürerken Doğrula/Yükle'yi kilitle (art arda / çift tıklama engeli)
 function butonlariKilitle(kilit) {
   const a = document.getElementById("btnCevir"), b = document.getElementById("btnYukle");
   if (a) a.disabled = kilit;
   if (b) b.disabled = kilit;
+  // seri portu açan sekmeler yükleme sürerken pasif görünsün
+  document.querySelectorAll('.ksekme[data-sekme="seri"], .ksekme[data-sekme="cizici"]')
+    .forEach((s) => s.classList.toggle("kilitli", kilit));
 }
 let _mesgul = false;
 async function mesgulSar(fn) {
@@ -496,9 +659,7 @@ function baglantilariKur() {
 
   // --- Çalışmalarım (sketchbook) ---
   document.getElementById("eskizYeni").onclick = () => {
-    editor.setValue(ORNEK);
-    aktifDosya = null;
-    document.querySelector(".sekme").textContent = "robot.tr";
+    sekmeEkle("robot.tr", ORNEK, null);
     durum("Yeni çalışma — Ctrl+S ile Çalışmalarım'a kaydet", "ok");
   };
   document.getElementById("eskizKlasor").onclick = () => window.robotr.sketchbookKlasorAc();
@@ -529,12 +690,15 @@ function baglantilariKur() {
   document.getElementById("btnSeri").onclick = () => seriSekmeGec("seri");
   document.getElementById("btnSeriTemizle").onclick = () => {
     document.getElementById("seriMonitor").textContent = "";
+    ciziciSifirla();
   };
   window.seri.onVeri((d) => {
     const sm = document.getElementById("seriMonitor");
-    const dipte = sm.scrollTop + sm.clientHeight >= sm.scrollHeight - 24;
     sm.textContent += d;
-    if (dipte) sm.scrollTop = sm.scrollHeight;
+    // "Oto. kaydır" tiki açıksa en alta in; kapalıysa kullanıcı serbestçe gezsin
+    const oto = document.getElementById("otoKaydir");
+    if (!oto || oto.checked) sm.scrollTop = sm.scrollHeight;
+    ciziciVeriEkle(d); // aynı veriyi grafiğe de işle
   });
   window.seri.onKapandi(() => { const sd = document.getElementById("seriDurum"); if (sd) sd.textContent = "kapandı"; });
 
@@ -572,15 +736,18 @@ function baglantilariKur() {
   };
 
   // aç
-  document.getElementById("btnAc").onclick = async () => {
-    const sonuc = await window.robotr.ac();
-    if (!sonuc) return;
-    editor.setValue(sonuc.icerik);
-    aktifDosya = sonuc.yol;
-    const ad = sonuc.yol.split("/").pop();
-    document.querySelector(".sekme").textContent = ad;
-    durum("Açıldı: " + ad);
-  };
+  document.getElementById("btnAc").onclick = dosyaAc;
+
+  // Üst menü: Örnekler (kod yükle) + Dosya>Aç
+  window.menu.onOrnek(ornekYukle);
+  window.menu.onAc(dosyaAc);
+
+  // pencere boyutlanınca seri çiziciyi yeniden çiz
+  window.addEventListener("resize", () => ciziciCiz());
+
+  // sağ Arduino panelini × ile gizle
+  const arduinoKapat = document.getElementById("arduinoKapat");
+  if (arduinoKapat) arduinoKapat.onclick = arduinoPaneliGizle;
 
   // Ctrl+S -> .tr kaydet (yeni dosyalarda Çalışmalarım klasörünü öner)
   window.addEventListener("keydown", async (e) => {
@@ -593,7 +760,7 @@ function baglantilariKur() {
       });
       if (yol) {
         aktifDosya = yol;
-        document.querySelector(".sekme").textContent = yol.split("/").pop();
+        aktifSekmeGuncelle(yol.split("/").pop(), yol); // sekme adını/yolunu güncelle
         durum("Kaydedildi: " + yol.split("/").pop(), "ok");
         const ep = document.querySelector(".panel-ic[data-panel='eskiz']");
         if (ep && !ep.classList.contains("gizli")) eskizDoldur();
@@ -631,13 +798,14 @@ async function kartPaneliDoldur() {
     });
   } catch { html += "<div class='yan-bos'>kart bilgisi okunamadı</div>"; }
 
-  // kurulu çekirdek id'leri
+  // kurulu çekirdek id'leri + yapımcısı (maintainer)
   const kurulu = new Set();
+  const coreYapan = {};
   const c = await window.arduino.coreList();
   try {
     const cj = JSON.parse(c.stdout || "[]");
     const arr = Array.isArray(cj) ? cj : (cj.platforms || []);
-    arr.forEach((co) => kurulu.add(co.id || co.ID));
+    arr.forEach((co) => { const id = co.id || co.ID; kurulu.add(id); coreYapan[id] = co.maintainer || ""; });
   } catch {}
 
   // Yalnızca KURULU çekirdekleri göster (kurulmamışların uzun "Kur" listesi kafa karıştırıyordu).
@@ -646,7 +814,10 @@ async function kartPaneliDoldur() {
   const kurulular = KURULABILIR.filter(([, id]) => kurulu.has(id));
   if (!kurulular.length) html += "<div class='yan-bos'>kurulu çekirdek yok.<br>Yukarıdan arayıp kurabilirsin.</div>";
   else kurulular.forEach(([ad, id]) => {
-    html += `<div class='yan-oge'><b>${esc(ad)}</b><div class='kucuk'>${id}</div>` +
+    const yapan = coreYapan[id];
+    html += `<div class='yan-oge'><b>${esc(ad)}</b>` +
+      (yapan ? `<span class='yapan'> · ${esc(yapan)}</span>` : "") +
+      `<div class='kucuk'>${id}</div>` +
       "<span class='kucuk' style='color:var(--yesil)'>✓ kurulu</span></div>";
   });
   html += "<button class='yan-btn tam' id='coreGuncelleBtn'>↻ Çekirdek listesini güncelle</button>";
@@ -683,7 +854,9 @@ async function libKuruluDoldur() {
     if (!libs.length) { el.innerHTML = "<div class='yan-bos'>kurulu kütüphane yok.<br>Yukarıdan arayıp kurabilirsin.</div>"; return; }
     el.innerHTML = "<div class='yan-grup'>KURULU</div>" + libs.map((l) => {
       const lib = l.library || l;
+      const yapan = lib.author || lib.maintainer || "";
       return `<div class='yan-oge'><b>${esc(lib.name)}</b> <span class='kucuk'>${esc(lib.version || "")}</span>` +
+        (yapan ? `<div class='yapan'>${esc(yapan)}</div>` : "") +
         `<button class='yan-btn libkaldir' data-isim="${esc(lib.name)}" title="Kaldır">✕ Kaldır</button></div>`;
     }).join("");
     el.querySelectorAll(".libkaldir").forEach((btn) => {
@@ -731,10 +904,9 @@ async function eskizDoldur() {
     o.onclick = async () => {
       const r = await window.robotr.sketchbookOku(o.dataset.yol);
       if (!r.ok) { durum("✗ Açılamadı: " + (r.hata || ""), "hata"); return; }
-      editor.setValue(r.icerik);
-      aktifDosya = o.dataset.yol;
-      document.querySelector(".sekme").textContent = o.dataset.yol.split("/").pop();
-      durum("Açıldı: " + o.dataset.yol.split("/").pop(), "ok");
+      const ad = o.dataset.yol.split("/").pop();
+      sekmeEkle(ad, r.icerik, o.dataset.yol); // yeni sekmede aç (zaten açıksa ona geçer)
+      durum("Açıldı: " + ad, "ok");
     };
   });
 }
@@ -915,12 +1087,101 @@ function splitterKur() {
 // --- seri monitör yardımcıları ---
 // Seri sekmesine geçince otomatik başlar; Çıktı'ya geçince durur (port serbest kalır).
 function seriSekmeGec(hangi) {
+  // Derleme/yükleme sürerken seri portu açan sekmelere geçme — esptool ile çakışır,
+  // yükleme yarıda kesilir. Çıktı sekmesinde kal, iş bitince serbest.
+  if (_mesgul && (hangi === "seri" || hangi === "cizici")) {
+    durum("Yükleme sürüyor — bitince Seri Monitör/Çizici açılabilir", "hata");
+    return;
+  }
   document.querySelectorAll(".ksekme").forEach((s) => s.classList.toggle("aktif", s.dataset.sekme === hangi));
   document.getElementById("konsol").classList.toggle("gizli", hangi !== "cikti");
   document.getElementById("seriMonitor").classList.toggle("gizli", hangi !== "seri");
-  document.getElementById("seriKontrol").classList.toggle("acik", hangi === "seri");
-  if (hangi === "seri") seriBaslat();
+  document.getElementById("seriCiziciSar").classList.toggle("gizli", hangi !== "cizici");
+  // Seri Monitör ve Seri Çizici aynı veri akışını (port) kullanır
+  const seriAcik = hangi === "seri" || hangi === "cizici";
+  document.getElementById("seriKontrol").classList.toggle("acik", seriAcik);
+  if (hangi === "cizici") ciziciSifirla();
+  if (seriAcik) seriBaslat();
   else seriDurdur();
+}
+
+// ---- Seri Çizici (Serial Plotter) ----
+// Karttan gelen satırlardaki sayılar zaman ekseninde canlı çizilir.
+// Bir satırda birden fazla sayı varsa her biri ayrı renk çizgi olur.
+const CIZICI_RENK = ["#2dd4bf", "#fbbf24", "#f87171", "#a78bfa", "#60a5fa"];
+const CIZICI_MAX = 240; // ekranda tutulan nokta sayısı (kayan pencere)
+let _ciziciBuf = "";
+let _seriler = []; // [{ veri:[...], renk }]
+
+function ciziciSifirla() {
+  _ciziciBuf = "";
+  _seriler = [];
+  ciziciCiz();
+}
+
+function ciziciVeriEkle(d) {
+  _ciziciBuf += d;
+  const satirlar = _ciziciBuf.split(/\r?\n/);
+  _ciziciBuf = satirlar.pop(); // son yarım satır tamponda kalsın
+  let degisti = false;
+  for (const s of satirlar) {
+    const sayilar = (s.match(/-?\d+(?:\.\d+)?/g) || []).map(Number).filter((n) => isFinite(n));
+    if (!sayilar.length) continue;
+    sayilar.forEach((v, i) => {
+      if (!_seriler[i]) _seriler[i] = { veri: [], renk: CIZICI_RENK[i % CIZICI_RENK.length] };
+      _seriler[i].veri.push(v);
+      if (_seriler[i].veri.length > CIZICI_MAX) _seriler[i].veri.shift();
+    });
+    degisti = true;
+  }
+  if (degisti) ciziciCiz();
+}
+
+function ciziciCiz() {
+  const cv = document.getElementById("seriCizici");
+  const sar = document.getElementById("seriCiziciSar");
+  if (!cv || !sar || sar.classList.contains("gizli")) return;
+  const w = cv.width = sar.clientWidth;
+  const h = cv.height = sar.clientHeight;
+  const ctx = cv.getContext("2d");
+  ctx.clearRect(0, 0, w, h);
+
+  // tüm serilerin min/max'ı (ortak Y ekseni)
+  let min = Infinity, max = -Infinity, nokta = 0;
+  _seriler.forEach((s) => s.veri.forEach((v) => { if (v < min) min = v; if (v > max) max = v; nokta++; }));
+  if (!nokta) {
+    ctx.fillStyle = "#5b7270"; ctx.font = "12px monospace";
+    ctx.fillText("Veri bekleniyor… (kart 'seri yaz <değer>' ile sayı göndersin)", 12, h / 2);
+    return;
+  }
+  if (min === max) { min -= 1; max += 1; }
+  const pad = 22;
+  const xOf = (i, n) => pad + (w - pad - 8) * (n <= 1 ? 0 : i / (n - 1));
+  const yOf = (v) => h - pad - (h - 2 * pad) * (v - min) / (max - min);
+
+  // yatay ızgara + min/orta/max etiketleri
+  ctx.strokeStyle = "#243534"; ctx.lineWidth = 1;
+  ctx.fillStyle = "#5b7270"; ctx.font = "10px monospace";
+  [0, 0.5, 1].forEach((t) => {
+    const v = min + (max - min) * t, y = yOf(v);
+    ctx.beginPath(); ctx.moveTo(pad, y); ctx.lineTo(w - 8, y); ctx.stroke();
+    ctx.fillText(v.toFixed(0), 2, y - 2);
+  });
+
+  // çizgiler
+  _seriler.forEach((s) => {
+    if (!s.veri.length) return;
+    ctx.strokeStyle = s.renk; ctx.lineWidth = 1.6; ctx.beginPath();
+    s.veri.forEach((v, i) => {
+      const px = xOf(i, s.veri.length), py = yOf(v);
+      if (i) ctx.lineTo(px, py); else ctx.moveTo(px, py);
+    });
+    ctx.stroke();
+    // son değeri renkli yaz (sağ üst, seri sırasına göre)
+    const idx = _seriler.indexOf(s);
+    ctx.fillStyle = s.renk; ctx.font = "11px monospace";
+    ctx.fillText(String(s.veri[s.veri.length - 1]), w - 70, 14 + idx * 14);
+  });
 }
 
 // Toolbar'daki port seçicide kullanıcının seçtiği port (boşsa null)

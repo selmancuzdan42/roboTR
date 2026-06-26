@@ -1,9 +1,10 @@
 // main.js - Electron ana süreç
-const { app, BrowserWindow, ipcMain, dialog, shell } = require("electron");
+const { app, BrowserWindow, ipcMain, dialog, shell, Menu } = require("electron");
 const fs = require("fs");
 const path = require("path");
 const { execFile, spawn } = require("child_process");
 const os = require("os");
+const ORNEKLER = require("./ornekler.js"); // üst menüdeki hazır örnekler
 
 // Paketlenmiş .deb'de arduino-cli gömülü gelir (resources/); geliştirmede PATH'ten
 const ARDUINO_CLI = app.isPackaged
@@ -12,8 +13,17 @@ const ARDUINO_CLI = app.isPackaged
 
 let monitorProc = null; // canlı seri monitör süreci
 
+// Monitörü kapat VE portun gerçekten serbest kalmasını bekle (yoksa upload "port busy" alır)
 function monitorDurdur() {
-  if (monitorProc) { try { monitorProc.kill(); } catch {} monitorProc = null; }
+  return new Promise((resolve) => {
+    if (!monitorProc) return resolve();
+    const p = monitorProc; monitorProc = null;
+    let bitti = false;
+    const tamam = () => { if (!bitti) { bitti = true; resolve(); } };
+    p.once("close", tamam);
+    try { p.kill(); } catch { return tamam(); }
+    setTimeout(tamam, 900); // süreç kapanmazsa üst sınır
+  });
 }
 
 // arduino-cli'yi çalıştıran ortak sarmalayıcı
@@ -88,7 +98,6 @@ function pencereOlustur() {
     minHeight: 600,
     backgroundColor: "#1e1e1e",
     icon: path.join(__dirname, "docs", "logo.png"),
-    autoHideMenuBar: true,
     webPreferences: {
       preload: path.join(__dirname, "preload.js"),
       contextIsolation: true,
@@ -96,8 +105,43 @@ function pencereOlustur() {
       sandbox: false, // preload'un transpiler.js'i require edebilmesi için
     },
   });
-  win.setMenuBarVisibility(false);
+  menuKur(win);
   win.loadFile("index.html");
+}
+
+// Üst menü çubuğu — "Örnekler" menüsü (Arduino IDE Examples gibi) + Görünüm
+function menuKur(win) {
+  const ornekMenu = Object.entries(ORNEKLER).map(([kategori, liste]) => ({
+    label: kategori,
+    submenu: liste.map(([ad, kod]) => ({
+      label: ad,
+      click: () => win.webContents.send("ornek-yukle", { ad, kod }),
+    })),
+  }));
+  const template = [
+    {
+      label: "Dosya",
+      submenu: [
+        { label: "Aç (.tr)", accelerator: "CmdOrCtrl+O", click: () => win.webContents.send("menu-ac") },
+        { type: "separator" },
+        { role: "quit", label: "Çıkış" },
+      ],
+    },
+    { label: "Örnekler", submenu: ornekMenu },
+    {
+      label: "Görünüm",
+      submenu: [
+        { role: "reload", label: "Yenile" },
+        { type: "separator" },
+        { role: "resetZoom", label: "Yakınlaştırmayı Sıfırla" },
+        { role: "zoomIn", label: "Yakınlaştır" },
+        { role: "zoomOut", label: "Uzaklaştır" },
+        { type: "separator" },
+        { role: "togglefullscreen", label: "Tam Ekran" },
+      ],
+    },
+  ];
+  Menu.setApplicationMenu(Menu.buildFromTemplate(template));
 }
 
 app.whenReady().then(() => {
@@ -146,6 +190,19 @@ ipcMain.handle("sketchbook-yeni", (_e, sablon) => {
   catch (e) { return { ok: false, hata: e.message }; }
 });
 ipcMain.handle("sketchbook-klasor-ac", () => { sketchbookHazirla(); return shell.openPath(SKETCHBOOK); });
+ipcMain.handle("sketchbook-rename", (_e, { yol, yeniAd }) => {
+  try {
+    let ad = String(yeniAd || "").replace(/[/\\]/g, "_").trim();
+    if (!ad) return { ok: false, hata: "Ad boş olamaz" };
+    if (!ad.toLowerCase().endsWith(".tr")) ad += ".tr";
+    const yeniYol = path.join(path.dirname(yol), ad);
+    if (yeniYol !== yol) {
+      if (fs.existsSync(yeniYol)) return { ok: false, hata: "Bu isimde bir çalışma zaten var" };
+      fs.renameSync(yol, yeniYol);
+    }
+    return { ok: true, yol: yeniYol, ad };
+  } catch (e) { return { ok: false, hata: e.message }; }
+});
 
 // --- dosya kaydet ---
 ipcMain.handle("kaydet", async (_e, { icerik, varsayilanAd, uzanti, baslik }) => {
@@ -287,8 +344,18 @@ function arduinoCliStream(args, onVeri) {
   });
 }
 
+// Upload çıktısında esptool/avrdude fatal hatası varsa, arduino-cli çıkış kodu 0 dönse bile
+// yüklemeyi BAŞARISIZ say (yanlış "yüklendi" raporunu önler).
+function yuklemeSonucu(r) {
+  if (r.ok && /A fatal .*error occurred|could not open port|Device or resource busy|Timed out waiting|Failed to|programmer is not responding/i.test(r.stdout || "")) {
+    return { ok: false, stdout: r.stdout, hata: "Yükleme tamamlanamadı: kart/port meşgul ya da bağlantı koptu.\nSeri monitörü kapatıp kabloyu kontrol edip tekrar dene." };
+  }
+  return r;
+}
+
 ipcMain.handle("ar-upload", async (_e, { fqbn, port, kod }) => {
-  monitorDurdur(); // seri monitör açıksa portu serbest bırak (yoksa upload çakışır)
+  await monitorDurdur();              // seri monitör/çiziciyi kapat ve portun serbest kalmasını BEKLE
+  await new Promise((r) => setTimeout(r, 300)); // OS portu tam bıraksın
   const win = BrowserWindow.getAllWindows()[0];
   const yaz = (s) => { if (win && !win.isDestroyed()) win.webContents.send("upload-veri", s); };
   const eksik = await eksikKutuphaneler(kod);
@@ -302,15 +369,15 @@ ipcMain.handle("ar-upload", async (_e, { fqbn, port, kod }) => {
     const c = await arduinoCli(["compile", "--fqbn", fqbn, "--output-dir", buildDir, sketchDir]);
     if (!c.ok) { yaz("✗ Derleme hatası:\n" + (c.hata || "")); return c; }
     yaz("⬇ Karta yükleniyor (" + port + ")…\n");
-    return arduinoCliStream(["upload", "--fqbn", fqbn, "-p", port, "--input-dir", buildDir, ...ekstra, sketchDir], yaz);
+    return yuklemeSonucu(await arduinoCliStream(["upload", "--fqbn", fqbn, "-p", port, "--input-dir", buildDir, ...ekstra, sketchDir], yaz));
   }
   yaz("⚙ Derleniyor ve karta yükleniyor (" + port + ")…\n");
-  return arduinoCliStream(["compile", "--fqbn", fqbn, "--upload", "-p", port, sketchDir], yaz);
+  return yuklemeSonucu(await arduinoCliStream(["compile", "--fqbn", fqbn, "--upload", "-p", port, sketchDir], yaz));
 });
 
 // --- canlı seri monitör (arduino-cli monitor) ---
-ipcMain.handle("monitor-baslat", (_e, { port, baud }) => {
-  monitorDurdur();
+ipcMain.handle("monitor-baslat", async (_e, { port, baud }) => {
+  await monitorDurdur(); // eski monitör tam kapansın (port serbest)
   try {
     monitorProc = spawn(ARDUINO_CLI, ["monitor", "-p", port, "--config", "baudrate=" + (baud || 9600)]);
   } catch (err) {
@@ -327,7 +394,7 @@ ipcMain.handle("monitor-baslat", (_e, { port, baud }) => {
   });
   return { ok: true };
 });
-ipcMain.handle("monitor-durdur", () => { monitorDurdur(); return { ok: true }; });
+ipcMain.handle("monitor-durdur", async () => { await monitorDurdur(); return { ok: true }; });
 
 // --- sistem hazırlığı (Linux): seri port izni + Deneyap esptool'un pyserial bağımlılığı ---
 // Pardus/Debian gibi temiz makinelerde kullanıcı dialout grubunda olmaz ve pyserial kurulu
