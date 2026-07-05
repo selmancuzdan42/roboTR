@@ -21,6 +21,9 @@ RoboTR, Türkçe yazılan kodu otomatik olarak **Arduino C++'a çevirir, derler 
 - Çift panel: solda Türkçe kod (Monaco editör), sağda otomatik üretilen Arduino kodu
 - **Çoklu sekme:** birden fazla `.tr` aynı anda açık, çift tıkla yeniden adlandır
 - Otomatik tamamlama, söz dizimi renklendirme, **Türkçe hata mesajları**
+- **Canlı hata kontrolü:** yazarken hatalı satırın altı kırmızı çizilir, üzerine gelince Türkçe açıklama
+- **Türkçe derleme ipuçları:** derleme hatasının başında tek satır anlaşılır özet (💡)
+- **Güncelleme bildirimi:** yeni sürüm çıkınca sağ üstte indirme düğmesi belirir
 - **Hazır örnekler:** üst menüde kategorili örnek kodlar (Blink, sensör, motor…)
 - **Çalışmalarım:** projelerin tek klasörde, tıkla-aç
 - **Kart** ve **Kütüphane Yöneticisi** (yapımcı bilgili), **port seçici**, komut paleti (açıklamalı)

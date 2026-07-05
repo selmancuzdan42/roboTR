@@ -86,7 +86,7 @@ bekle 500
     ["Park Sensörü", `# Engel yakınsa buzzer öter
 sayı uzaklik
 mesafe tanımla sensor = 9, 8
-buzzer tanımla zil = 8
+buzzer tanımla zil = 3
 
 uzaklik = oku sensor
 eğer uzaklik < 20

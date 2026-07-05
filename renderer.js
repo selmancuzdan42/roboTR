@@ -281,14 +281,26 @@ require(["vs/editor/editor.main"], function () {
   monaco.languages.setLanguageConfiguration("robotr", {
     wordPattern: /[A-Za-z0-9_çğıöşüÇĞİÖŞÜ]+/,
   });
+  // Kelime tabanlı eşleme (cases): Türkçe harfle başlayan komutlarda ("ölçekle", "öt")
+  // regex \b çalışmaz; kelimeyi bütün yakalayıp listeden eşlemek hepsini doğru renklendirir.
   monaco.languages.setMonarchTokensProvider("robotr", {
+    anahtar: [
+      "led", "buton", "pot", "motor", "servo", "buzzer", "lcd", "rgb", "mesafe",
+      "tanımla", "sayı", "seri", "eğer", "değilse", "tekrarla", "bitir", "bekle",
+      "oku", "ölçekle", "rastgele",
+    ],
+    komut: [
+      "yan", "sön", "parlak", "ilerle", "geri", "dur", "dön", "öt", "sus",
+      "yaz", "yazdır", "imleç", "temizle", "renk", "başlat",
+    ],
     tokenizer: {
       root: [
         [/#.*$/, "comment"],
-        [/\b(led|motor|tanımla)\b/, "keyword"],
-        [/\b(yan|sön|ilerle|geri|dur|bekle|tekrarla|bitir)\b/, "keyword.command"],
-        [/\b\d+\b/, "number"],
-        [/[a-zA-ZçğıöşüÇĞİÖŞÜ_]\w*/, "identifier"],
+        [/"[^"]*"?/, "string"],
+        [/\d+/, "number"],
+        [/[A-Za-zçğıöşüÇĞİÖŞÜ_][A-Za-z0-9çğıöşüÇĞİÖŞÜ_]*/, {
+          cases: { "@anahtar": "keyword", "@komut": "keyword.command", "@default": "identifier" },
+        }],
       ],
     },
   });
@@ -319,6 +331,7 @@ require(["vs/editor/editor.main"], function () {
       { token: "keyword", foreground: "569cd6", fontStyle: "bold" },
       { token: "keyword.command", foreground: "4ec9b0", fontStyle: "bold" },
       { token: "number", foreground: "b5cea8" },
+      { token: "string", foreground: "ce9178" },
       { token: "comment", foreground: "6a9955", fontStyle: "italic" },
     ],
     colors: { "editor.background": "#1e1e1e" },
@@ -345,6 +358,9 @@ require(["vs/editor/editor.main"], function () {
       `satır ${e.position.lineNumber}, sütun ${e.position.column}`;
   });
 
+  // canlı hata kontrolü: her değişiklikten 400ms sonra (aktif sekmenin modeline işler)
+  editor.onDidChangeModelContent(canliKontrolPlanla);
+
   // sağ panel: üretilen Arduino kodu (salt okunur)
   arduinoEditor = monaco.editor.create(document.getElementById("arduinoEditor"), {
     value: "// 'Doğrula'ya basınca Arduino kodu burada görünür. Elle de düzenleyebilirsin.",
@@ -365,6 +381,7 @@ require(["vs/editor/editor.main"], function () {
 
   paletiKur();
   baglantilariKur();
+  canliKontrol();
   durum("Hazır. Kod yaz, ✓ Doğrula'ya bas.");
   console.log("ROBOTR_OK: hazir, satir=" + editor.getModel().getLineCount() +
     ", robotr=" + (typeof window.robotr) + ", kok=" + (window.robotr && window.robotr.kokDizin));
@@ -376,6 +393,32 @@ function durum(mesaj, tur = "") {
   const el = document.getElementById("durumMesaj");
   el.textContent = mesaj;
   el.className = tur;
+}
+
+// ---- Canlı hata kontrolü ----
+// Yazmayı bıraktıktan kısa süre sonra kod çevrilir; hata varsa ilgili satırın altı
+// kırmızı çizilir, üzerine gelince Türkçe açıklama görünür. Kod düzelince işaret silinir.
+let _canliZamanlayici = null;
+function canliKontrol() {
+  if (!editor || typeof monaco === "undefined") return;
+  const model = editor.getModel();
+  if (!model) return;
+  const r = window.robotr.cevir(model.getValue());
+  if (r.ok) { monaco.editor.setModelMarkers(model, "robotr", []); return; }
+  const m = (r.hata || "").match(/Satır (\d+)/);
+  const no = Math.min(m ? parseInt(m[1], 10) : 1, model.getLineCount());
+  monaco.editor.setModelMarkers(model, "robotr", [{
+    severity: monaco.MarkerSeverity.Error,
+    message: r.hata,
+    startLineNumber: no,
+    startColumn: 1,
+    endLineNumber: no,
+    endColumn: Math.max(model.getLineLength(no) + 1, 2),
+  }]);
+}
+function canliKontrolPlanla() {
+  clearTimeout(_canliZamanlayici);
+  _canliZamanlayici = setTimeout(canliKontrol, 400);
 }
 
 function konsolYaz(metin, hata = false) {
@@ -409,10 +452,45 @@ function arduinoPaneliGizle() { const s = aktifSekme(); if (s) s.arduinoGoster =
 function cevirCalistir() {
   const r = window.robotr.cevir(editor.getValue());
   arduinoPaneliGoster();
-  if (r.ok) { arduinoEditor.setValue(r.kod); durum("✓ Çeviri başarılı.", "ok"); return r.kod; }
+  if (r.ok) { arduinoEditor.setValue(r.kod); uretilenKaydet(r.kod); durum("✓ Çeviri başarılı.", "ok"); return r.kod; }
   arduinoEditor.setValue("// HATA: " + r.hata);
   durum("✗ " + r.hata, "hata");
   return null;
+}
+
+// ---- Türkçe derleme hatası açıklayıcı ----
+// arduino-cli/g++ hata duvarından en sık kalıpları yakalayıp öğrenciye tek satır
+// Türkçe ipucu verir. Sıra önemli: özel kalıplar genel olanlardan önce denenir.
+const DERLEME_IPUCLARI = [
+  [/No module named 'serial'/i,
+    () => "pyserial eksik. Doğrula'ya yeniden bas — tek seferlik kurulum penceresi açılacak."],
+  [/platform not installed|Platform .* not found/i,
+    () => "Seçili kartın çekirdeği kurulu değil. Sol menüden Kart Yöneticisi'ni açıp kur."],
+  [/\.h: No such file or directory/,
+    () => "Gerekli kütüphane bulunamadı. Sol menüden Kütüphane Yöneticisi ile kur (internet gerekir)."],
+  [/'(D\d+)' was not declared/,
+    (m) => `'${m[1]}' pin adı bu kartta yok — D1, D2 gibi adlar ESP8266 içindir. Bu kart için sayı kullan (örn. 13).`],
+  [/redefinition of '([^']+)'/,
+    (m) => `'${m[1]}' iki kez tanımlanmış. Aynı adı yalnızca bir kez tanımla.`],
+  [/'([^']+)' was not declared in this scope/,
+    (m) => `'${m[1]}' diye bir isim tanınmadı. Yazımı kontrol et; metin yazdırmak istiyorsan tırnak içine al ("...").`],
+  [/stray '\\\d+' in program/,
+    () => 'Arduino tarafına Türkçe karakterli bir isim gitmiş. Metinleri tırnak içine al ("..."), isimlerde Türkçe karakter kullanma.'],
+  [/no matching function for call to '([^']+)'/,
+    (m) => `'${m[1]}' çağrısındaki değer sayısı ya da türü uygun değil.`],
+  [/expected ';' before/,
+    () => "Bir satır sonu hatalı (';' eksik). Sağ paneldeki Arduino kodunu elle düzenlediysen o satıra bak."],
+  [/expected '\)'|expected '\('/,
+    () => "Parantez eksik ya da fazla."],
+  [/will not fit in region|Sketch too big|text section exceeds available space/i,
+    () => "Kod bu kartın hafızasına sığmıyor. Kodu küçült ya da daha büyük hafızalı bir kart seç."],
+];
+function derlemeIpucu(hata) {
+  for (const [re, fn] of DERLEME_IPUCLARI) {
+    const m = (hata || "").match(re);
+    if (m) return fn(m);
+  }
+  return "";
 }
 
 // ✓ Doğrula: Türkçe -> Arduino (sağ panel) + gerçek arduino-cli derleme (alt konsol)
@@ -426,6 +504,7 @@ async function dogrula() {
     return null;
   }
   arduinoEditor.setValue(cev.kod);          // sağ panel = üretilen Arduino kodu
+  uretilenKaydet(cev.kod);
   seriSekmeGec("cikti");
   const v = await window.arduino.version();
   if (!v.ok) { konsolYaz("✓ Çeviri tamam. (arduino-cli yok, derleme atlandı)"); durum("✓ Çeviri tamam", "ok"); return cev.kod; }
@@ -433,20 +512,36 @@ async function dogrula() {
   konsolYaz("⚙ Derleniyor… (" + aktifFqbn() + ")");
   const r = await window.arduino.derle({ fqbn: aktifFqbn(), kod: cev.kod });
   if (r.ok) { konsolYaz("✓ DERLEME BAŞARILI\n" + (r.stdout || "")); durum("✓ Derleme başarılı", "ok"); }
-  else { konsolYaz("✗ DERLEME HATASI\n" + (r.hata || ""), true); durum("✗ Derleme hatası", "hata"); }
+  else {
+    const ipucu = derlemeIpucu(r.hata);
+    konsolYaz("✗ DERLEME HATASI\n" + (ipucu ? "💡 " + ipucu + "\n\n" : "") + (r.hata || ""), true);
+    durum("✗ Derleme hatası", "hata");
+  }
   return cev.kod;
+}
+
+// Sağ panele yazılan otomatik üretilmiş kodu sekmede sakla.
+// yukle() bununla karşılaştırır: panel elle düzenlenmiş mi, yoksa eski üretim mi ayırt edilir.
+function uretilenKaydet(kod) {
+  const s = aktifSekme();
+  if (s) s.arduinoUretilen = kod;
 }
 
 // ▶ Yükle: çevir + derle + karta gönder (bağlı kartın portuna)
 async function yukle() {
   arduinoPaneliGoster(); // yükleme = Arduino kodu üretildi, panel görünsün
-  // Sağ panelde geçerli Arduino kodu varsa onu yükle (kullanıcı elle düzenlemiş olabilir);
-  // yoksa Türkçe koddan üret.
+  // Sağ paneli kullanıcı ELLE düzenlediyse onu yükle; düzenlemediyse Türkçe koddan
+  // TAZE üret. (Eskiden panelde eski Doğrula çıktısı varsa o yükleniyordu —
+  // öğrencinin Türkçe kodda yaptığı son değişiklik karta gitmiyordu.)
+  const s = aktifSekme();
   let arduinoKod = arduinoEditor.getValue();
-  if (!arduinoKod.includes("void setup")) {
+  const elleDuzenlendi = arduinoKod.includes("void setup") &&
+    arduinoKod !== (s ? s.arduinoUretilen : undefined);
+  if (!elleDuzenlendi) {
     const cev = window.robotr.cevir(editor.getValue());
     if (!cev.ok) { arduinoEditor.setValue("// HATA: " + cev.hata); konsolYaz("✗ " + cev.hata, true); durum("✗ " + cev.hata, "hata"); return; }
     arduinoKod = cev.kod; arduinoEditor.setValue(arduinoKod);
+    uretilenKaydet(cev.kod);
   }
   const v = await window.arduino.version();
   if (!v.ok) { durum("✗ arduino-cli kurulu değil", "hata"); konsolYaz("arduino-cli kurulu değil.", true); return; }
@@ -458,7 +553,11 @@ async function yukle() {
   durum("Karta yükleniyor: " + port + " …");
   const r = await window.arduino.yukle({ fqbn: aktifFqbn(), port, kod: arduinoKod });
   if (r.ok) { konsolEkle("\n✓ KARTA YÜKLENDİ (" + port + ")"); durum("✓ Yüklendi: " + port, "ok"); }
-  else { konsolEkle("\n✗ " + (r.hata || "Yükleme başarısız"), true); durum("✗ Yükleme hatası", "hata"); }
+  else {
+    const ipucu = derlemeIpucu(r.hataDetay || r.hata || r.stdout || "");
+    konsolEkle("\n" + (ipucu ? "💡 " + ipucu + "\n" : "") + "✗ " + (r.hata || "Yükleme başarısız"), true);
+    durum("✗ Yükleme hatası", "hata");
+  }
 }
 
 // Deneyap/ESP derleme+yükleme öncesi pyserial + seri port iznini garanti et.
@@ -535,6 +634,7 @@ function sekmeGec(id) {
   if (arduinoEditor) arduinoEditor.setValue(s.arduinoIcerik || "// 'Doğrula'ya basınca Arduino kodu burada görünür. Elle de düzenleyebilirsin.");
   sagPanelDom(!!s.arduinoGoster); // bu sekmenin panel durumunu uygula
   sekmeBarCiz();
+  canliKontrol(); // yeni sekmenin hatası varsa hemen işaretle
   editor.focus();
 }
 
@@ -695,6 +795,8 @@ function baglantilariKur() {
   window.seri.onVeri((d) => {
     const sm = document.getElementById("seriMonitor");
     sm.textContent += d;
+    // uzun oturumda sınırsız büyümesin (arayüz yavaşlar) — son ~150 bin karakteri tut
+    if (sm.textContent.length > 200000) sm.textContent = sm.textContent.slice(-150000);
     // "Oto. kaydır" tiki açıksa en alta in; kapalıysa kullanıcı serbestçe gezsin
     const oto = document.getElementById("otoKaydir");
     if (!oto || oto.checked) sm.scrollTop = sm.scrollHeight;
@@ -741,6 +843,19 @@ function baglantilariKur() {
   // Üst menü: Örnekler (kod yükle) + Dosya>Aç
   window.menu.onOrnek(ornekYukle);
   window.menu.onAc(dosyaAc);
+
+  // yeni sürüm bildirimi: sağ üstte kalıcı düğme + durum mesajı
+  window.guncelleme.onVar(({ surum, url }) => {
+    const sag = document.querySelector("#toolbar .sag");
+    if (!sag || sag.querySelector(".guncelleme-btn")) return;
+    const b = document.createElement("button");
+    b.className = "guncelleme-btn";
+    b.textContent = "⬆ Yeni sürüm: v" + surum;
+    b.title = "İndirme sayfasını aç";
+    b.onclick = () => window.guncelleme.ac(url);
+    sag.insertBefore(b, sag.firstChild);
+    durum("Yeni sürüm çıktı: v" + surum + " — sağ üstten indirebilirsin", "ok");
+  });
 
   // pencere boyutlanınca seri çiziciyi yeniden çiz
   window.addEventListener("resize", () => ciziciCiz());
@@ -1233,7 +1348,8 @@ async function seriBaslat() {
   const port = await bagliPortBul();
   if (!port) { if (sd) sd.textContent = "kart yok — USB'yi kontrol et"; return; }
   // baud'u koddan otomatik al ("seri başlat [baud]") — çöp karakteri önler
-  const m = editor.getValue().match(/seri başlat\s*\(?\s*(\d+)/);
+  // ASCII toleransı: "seri baslat 115200" yazan da doğru baud alsın
+  const m = editor.getValue().match(/seri ba[şs]lat\s*\(?\s*(\d+)/);
   const baud = m ? m[1] : "9600";
   document.getElementById("seriMonitor").textContent += `\n--- ${port} @ ${baud} baud ---\n`;
   const r = await window.seri.baslat({ port, baud });

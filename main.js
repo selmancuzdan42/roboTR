@@ -144,9 +144,48 @@ function menuKur(win) {
   Menu.setApplicationMenu(Menu.buildFromTemplate(template));
 }
 
+// --- güncelleme kontrolü: GitHub Releases'taki son sürümü mevcutla karşılaştır ---
+const SURUM_API = "https://api.github.com/repos/selmancuzdan42/roboTR/releases/latest";
+const SURUM_SAYFA = "https://github.com/selmancuzdan42/roboTR/releases/latest";
+
+// "0.1.10" > "0.1.9" doğru çıksın diye parça parça sayısal karşılaştır (a > b ise 1)
+function surumKarsilastir(a, b) {
+  const pa = String(a).split(".").map(Number), pb = String(b).split(".").map(Number);
+  for (let i = 0; i < Math.max(pa.length, pb.length); i++) {
+    const x = pa[i] || 0, y = pb[i] || 0;
+    if (x !== y) return x > y ? 1 : -1;
+  }
+  return 0;
+}
+
+// Açılıştan birkaç saniye sonra sessizce bakar; internet yoksa hiçbir şey yapmaz.
+function guncellemeKontrol(win) {
+  const https = require("https");
+  const istek = https.get(SURUM_API, { headers: { "User-Agent": "RoboTR-IDE" } }, (res) => {
+    let d = "";
+    res.on("data", (c) => (d += c));
+    res.on("end", () => {
+      try {
+        const uzak = String(JSON.parse(d).tag_name || "").replace(/^v/, "");
+        if (uzak && surumKarsilastir(uzak, app.getVersion()) > 0 && win && !win.isDestroyed())
+          win.webContents.send("guncelleme-var", { surum: uzak, url: SURUM_SAYFA });
+      } catch {}
+    });
+  });
+  istek.on("error", () => {});
+  istek.setTimeout(8000, () => istek.destroy());
+}
+
+// güvenlik: renderer yalnızca kendi repo sayfamızı açtırabilir
+ipcMain.handle("link-ac", (_e, url) => {
+  if (typeof url === "string" && url.startsWith("https://github.com/selmancuzdan42/"))
+    return shell.openExternal(url);
+});
+
 app.whenReady().then(() => {
   pencereOlustur();
   cliSetup();
+  setTimeout(() => guncellemeKontrol(BrowserWindow.getAllWindows()[0]), 3000);
 });
 
 app.on("window-all-closed", () => {
@@ -318,7 +357,9 @@ function noCompressProps(fqbn) {
   }
   try {
     const base = path.join(os.homedir(), ".arduino15/packages", coreDir);
-    const surum = fs.readdirSync(base).filter((d) => /^\d/.test(d)).sort().pop();
+    // sayısal sıralama: "10.0.0" > "9.0.0" (alfabetik sort 9'u seçerdi)
+    const surum = fs.readdirSync(base).filter((d) => /^\d/.test(d))
+      .sort((a, b) => a.localeCompare(b, undefined, { numeric: true })).pop();
     const pt = fs.readFileSync(path.join(base, surum, "platform.txt"), "utf8");
     const satir = pt.split(/\r?\n/).find((l) => l.startsWith(prop + "="));
     if (!satir) return [];
@@ -367,7 +408,11 @@ ipcMain.handle("ar-upload", async (_e, { fqbn, port, kod }) => {
     const buildDir = path.join(os.tmpdir(), "robotr_build");
     yaz("⚙ Derleniyor…\n");
     const c = await arduinoCli(["compile", "--fqbn", fqbn, "--output-dir", buildDir, sketchDir]);
-    if (!c.ok) { yaz("✗ Derleme hatası:\n" + (c.hata || "")); return c; }
+    if (!c.ok) {
+      yaz("✗ Derleme hatası:\n" + (c.hata || ""));
+      // tam metin yukarıda akıtıldı; kısa özet döndür, ipucu üretimi için detayı ayrıca taşı
+      return { ok: false, hata: "Derleme başarısız — yukarıdaki hatayı düzeltip tekrar dene.", hataDetay: c.hata, stdout: c.stdout };
+    }
     yaz("⬇ Karta yükleniyor (" + port + ")…\n");
     return yuklemeSonucu(await arduinoCliStream(["upload", "--fqbn", fqbn, "-p", port, "--input-dir", buildDir, ...ekstra, sketchDir], yaz));
   }

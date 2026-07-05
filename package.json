@@ -1,6 +1,6 @@
 {
   "name": "robotr-ide",
-  "version": "0.1.3",
+  "version": "0.1.4",
   "description": "RoboTR - Türkçe Robotik Kodlama IDE",
   "main": "main.js",
   "author": "Selman Cüzdan",

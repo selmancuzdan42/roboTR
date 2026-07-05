@@ -66,6 +66,12 @@ contextBridge.exposeInMainWorld("kurulum", {
   onVeri: (cb) => ipcRenderer.on("kurulum-veri", (_e, s) => cb(s)),
 });
 
+// güncelleme bildirimi köprüsü (yeni sürüm varsa main haber verir)
+contextBridge.exposeInMainWorld("guncelleme", {
+  onVar: (cb) => ipcRenderer.on("guncelleme-var", (_e, d) => cb(d)),
+  ac: (url) => ipcRenderer.invoke("link-ac", url),
+});
+
 // üst menü köprüsü (Örnekler menüsü + Dosya>Aç)
 contextBridge.exposeInMainWorld("menu", {
   onOrnek: (cb) => ipcRenderer.on("ornek-yukle", (_e, d) => cb(d)),
